@@ -30,3 +30,13 @@ Run 2026-12-08, Pi 1.8.0 (`trp2-pi:1.8.0`), free tiers (Gemini API, Groq). Cost 
   prefix (r0, r3). Warm is not guaranteed.
 - **Shown:** switching models mid-run can end the run (r1, r2), for two unrelated reasons.
 - **Not tested:** a change made while a reply is still streaming; switching back; Cerebras; compaction.
+
+## Part 2 (2026-12-09): OpenCode Zen free model as second provider
+| Run | Change | Applied at next request? | What happened |
+|---|---|---|---|
+| r5 | none (`opencode/deepseek-v4.1-flash-free`) | n/a | req 1 **429 FreeUsageLimitError**: "Free models work in OpenCode (https://opencode.ai)" |
+| r6 | Flash-Lite -> `opencode/deepseek-v4.1-flash-free` after reply 3 | yes | req 4 **429** as r5. Thinking level also changed **medium -> high** at the switch without being asked |
+
+- OpenCode's free models are not usable from Pi with an API key: zero successful calls.
+- r5 was started with `--thinking medium` and sent `reasoning_effort:"high"`; r6 sent `"high"` after the switch.
+  Pi appears to remap the level per model. Cause NOT verified (Pi source not read).

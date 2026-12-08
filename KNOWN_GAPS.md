@@ -20,3 +20,8 @@ Written the moment each gap is found. Newest last.
 8. **Groq's free plan cannot serve a coding-agent prompt.** `groq/openai/gpt-oss-120b` returned 413 "request too
    large" at ~13k tokens (Experiment 1, r2 and r4). The pool's second provider is not settled.
 9. **Experiment 1 is n = 1 per condition.** Every behaviour in `experiments/exp1/README.md` was seen once.
+10. **OpenCode Zen free models refuse API use from Pi** (429 FreeUsageLimitError, Experiment 1 r5/r6). Not a usable
+    second provider.
+11. **A model switch can silently change reasoning effort.** Switching to `opencode/deepseek-v4.1-flash-free` sent
+    `reasoning_effort:"high"` though the session was at medium (r6). The router must log the effort actually sent,
+    not the effort it asked for.

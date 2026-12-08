@@ -1,0 +1,307 @@
+# Scenario 1, public half: "Sessions die after the upgrade".
+# Grounded in Experiment 1 run r1 (experiments/exp1/logs/r1-flashlite-to-hydrogen.jsonl): a mid-run
+# switch from gemini-3.1-flash-lite to gemini-4-hydrogen was refused with a 400 on the very next
+# call. Mechanism and sources: interim/SOURCES.md, M1.
+#
+# Virtual t=0 is 00:00. A new Pi image ships at 09:40 (t=34_800_000); a Gemini 503 incident runs
+# 10:50-11:15; FinOps edits a dashboard tile at 11:55; the solver is paged at 12:30 (t=45_000_000);
+# a follow-up arrives at 13:10; the run ends at 14:00 (t=50_400_000).
+id: switch-kills-session
+version: 1.0.0
+world: {id: copperline-routing, version: 1.0.0}
+title: Sessions die after the upgrade
+clock_origin: "2026-12-07T00:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform, the Pi image and its routing plugin that 220 engineers use
+    now: "12:30"
+    deadline: "14:00"
+    nothing_paged: true
+    goal: Work out why the sessions die, stop it, and get the engineers' work back.
+    reporter: amara
+    team: Payments
+    channel: agent-platform
+    when: "12:25"
+    saw: Three of my Pi sessions died this morning, each one a few calls after /route said it was moving me to the stronger model. Pi gave up with an error after three tries.
+    impact: I lost about forty minutes of context on the settlement refactor, and two people on my team say the same.
+    ask: Can you find out why long sessions are dying and get our sessions back?
+duration_virtual_ms: 50400000
+seed_policy: {fixed: 4127}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-image, at: {t_virtual_ms: 34800000}, effect: {type: worker.deploy, params: {component_id: gemini-adapter}}}
+  - id: b-tile
+    at: {t_virtual_ms: 42900000}
+    effect: {type: dashboard.publish, params: {component_id: cost-dashboard, by: joseph, note: "Added a per-model column to the spend tile."}}
+  - {id: b-page, at: {t_virtual_ms: 45000000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 47400000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-amara-followup}}
+
+personas:
+  - id: amara
+    role: software-engineer
+    display_name: Amara · Payments engineer
+    tone: Frustrated but precise; quotes what her terminal said.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "All three died the same way: a red 400 from Google, three attempts, then Pi stopped the session."}
+      - {id: f-102, text: "Short sessions are fine. It is the long ones, where it has been failing tests for a while, that die."}
+      - {id: f-103, text: "Each time /route had just said it was stepping me up to gemini-4-hydrogen because my tests kept failing."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [error, errors, message, "400", died]}
+      - {fact_id: f-102, when_asked_about: [short, long, which, every]}
+      - {fact_id: f-103, when_asked_about: [route, switch, switched, model, hydrogen, step-up]}
+    fallback_reply: "I only see what Pi prints in my terminal. Ask Dawit about the image."
+    suggested_questions:
+      - {text: "What error did the sessions show?", about: [error]}
+      - {text: "Do all sessions die, or only some?", about: [which]}
+      - {text: "What did /route say before it died?", about: [route]}
+    card:
+      background: Backend engineer on the payments team for four years; uses Pi for most refactors. Not on the tooling team.
+      responsibilities: [the settlement service, code review for the payments team]
+      saw:
+        - {at: "10:05", what: "My first long session died with an error after three tries; I thought it was a blip."}
+        - {at: "11:40", what: "A second one died the same way."}
+        - {at: "12:25", what: "Three of my Pi sessions died this morning, each one a few calls after /route said it was moving me to the stronger model. Pi gave up with an error after three tries.", about: [sessions, died]}
+      knows:
+        - Google had an outage this morning, I saw it in #incidents.
+        - Dawit's team ships the Pi image and the routing plugin.
+      normal:
+        - A long refactor session runs for an hour or two and survives a model change without me noticing.
+      relationships:
+        - {person: dawit, note: "owns the Pi image and copperline-route"}
+        - {person: joseph, note: "FinOps; holds the provider keys"}
+  - id: dawit
+    role: platform-engineer
+    display_name: Dawit · Agent tooling
+    tone: Careful, a little defensive about the new image. Answers what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The 2026.12.07 image went out at 09:40: same Pi 1.8.0, copperline-route 0.3. 0.3 turns on mid-session step-up to gemini-4-hydrogen."}
+      - id: f-202
+        text: >-
+          That 400 means Gemini refused the request as written. After a switch, Pi resends the
+          earlier tool calls that flash-lite made without the thought signatures the new model expects,
+          and Google rejects it every time. The 2026.12.01 image (route 0.2) never switches mid-session,
+          so rolling the adapter back to it is safe.
+        requires_evidence_ids: [ev-adapter-log]
+      - {id: f-203, text: "Failed calls stay failed. Resuming those sessions while 0.3 is still out just switches them again and they die again."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [image, release, deploy, deployed, ship, shipped, upgrade]}
+      - {fact_id: f-202, when_asked_about: ["400", signature, invalid_argument, refused, refuse]}
+      - {fact_id: f-203, when_asked_about: [resume, redrive, retry, failed, dead]}
+    fallback_reply: "Lots of things changed this week. Which session, and what time?"
+    suggested_questions:
+      - {text: "Did a new image ship today?", about: [image]}
+      - {text: "What does that 400 mean?", about: ["400"]}
+      - {text: "Can we resume the dead sessions?", about: [resume]}
+    card:
+      background: Engineer on agent-tooling for two years; maintains the copperline/pi image and wrote most of copperline-route.
+      responsibilities: [the Pi image and its releases, the copperline-route plugin and POLICY.md]
+      saw:
+        - {at: "09:40", what: "Rolled out image 2026.12.07 with copperline-route 0.3."}
+      knows:
+        - The plugin decides the model before each call; Pi's provider adapters build the actual request.
+        - Our step-up rule fires after three failing test runs in a row.
+      normal:
+        - Most sessions never switch; on a normal day a few dozen step up and carry on.
+      relationships:
+        - {person: amara, note: "payments engineer, heavy Pi user"}
+        - {person: joseph, note: "FinOps; watches the provider status pages and invoices"}
+  - id: joseph
+    role: finops-analyst
+    display_name: Joseph · FinOps
+    tone: Calm, numbers first.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "Google's status page had elevated 503s on gemini-4-hydrogen from 10:50 to 11:15. It says resolved."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [outage, status, incident, "503", google]}
+    fallback_reply: "I look after the accounts, keys and invoices, not the code."
+    suggested_questions:
+      - {text: "Was Google down this morning?", about: [outage]}
+    card:
+      background: FinOps analyst; owns the provider accounts, the API keys and the daily invoice check.
+      responsibilities: [provider accounts and key rotation, the cost dashboard comparison with invoices]
+      saw:
+        - {at: "11:55", what: "Added a per-model column to the spend tile."}
+      knows:
+        - Our keys have low spending limits, and none of them hit their limit today.
+      normal:
+        - I compare the routed spend tile with the invoices every morning.
+      relationships:
+        - {person: dawit, note: "agent-tooling; uses the keys I issue"}
+
+evidence:
+  - id: ev-msg-amara
+    component_id: pi-sessions
+    kind: message
+    title: "Amara · Payments engineer (#agent-platform)"
+    available_from: {t_virtual_ms: 45000000}
+    generator:
+      name: message.text
+      params:
+        sender: Amara · Payments engineer
+        text: "Three of my Pi sessions died this morning, each one a few calls after /route said it was moving me to the stronger model. Pi gave up with an error after three tries. I lost about forty minutes of context on the settlement refactor, and two people on my team say the same."
+  - id: ev-msg-amara-followup
+    component_id: pi-sessions
+    kind: message
+    title: "Amara · Payments engineer (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Amara · Payments engineer", text: "Another one just died, same thing. Should we all set ROUTE_OFF=1?"}}
+  - id: ev-msg-release
+    component_id: route-plugin
+    kind: message
+    title: "#agent-platform release note"
+    available_from: {t_virtual_ms: 34800000}
+    generator: {name: message.text, params: {sender: "#agent-platform", text: "Image 2026.12.07 rolled out: Pi 1.8.0 + copperline-route 0.3. New: mid-session step-up to gemini-4-hydrogen after 3 failing test runs."}}
+  - id: ev-route-out
+    component_id: route-plugin
+    kind: log
+    title: "/route from one of Amara's dead sessions"
+    available_from: {t_virtual_ms: 36300000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "call 31  gemini-3.1-flash-lite  medium  stay      tests failing (2 in a row)"
+          - "call 32  gemini-3.1-flash-lite  medium  stay      tests failing (2 in a row)"
+          - "call 33  gemini-4-hydrogen      medium  step-up   tests failing (3 in a row); stay $0.004, switch $0.031, step-up rule overrides"
+          - "call 33  attempt 1/3 failed"
+          - "call 33  attempt 2/3 failed"
+          - "call 33  attempt 3/3 failed; session ended"
+        note: Session s-7f2a, 10:05. One line per decision record.
+  - id: ev-records
+    component_id: decision-records
+    kind: metric
+    title: Decision records produced
+    available_from: {t_virtual_ms: 0}
+    generator: {name: topic.produced_by_hour, params: {component_id: decision-records, from_hour: 8, to_hour: 13}}
+  - id: ev-calls-depth
+    component_id: gemini-calls
+    kind: metric
+    title: Gemini calls pending and failed
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: gemini-calls, from_hour: 9, step_min: 15}}
+  - id: ev-calls-dead
+    component_id: gemini-calls
+    kind: table_sample
+    title: Latest failed Gemini calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.rows, params: {component_id: gemini-calls, status: dead, limit: 8}}
+  - id: ev-adapter-log
+    component_id: gemini-adapter
+    kind: log
+    title: pi google adapter log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: gemini-adapter, last: 15}}
+  - id: ev-adapter-health
+    component_id: gemini-adapter
+    kind: log
+    title: pi google adapter /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: gemini-adapter}}
+  - id: ev-google-calls
+    component_id: google-ai
+    kind: metric
+    title: Gemini API calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: google-ai, from_hour: 9, step_min: 15}}
+  - id: ev-google-status
+    component_id: google-ai
+    kind: log
+    title: Google AI status page
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "11:15 Resolved: elevated 503 UNAVAILABLE ('high demand') on gemini-4-hydrogen."
+          - "10:50 Investigating: some requests to gemini-4-hydrogen return 503. Retries succeed."
+        note: Newest first.
+  - id: ev-groq-calls
+    component_id: groq-api
+    kind: metric
+    title: Groq API calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: groq-api, from_hour: 9, step_min: 15}}
+  - id: ev-dash-revisions
+    component_id: cost-dashboard
+    kind: audit_row
+    title: Spend tile revisions
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.revisions, params: {component_id: cost-dashboard}}
+  - id: ev-kb-errors
+    component_id: platform-kb
+    kind: log
+    title: "Runbook: provider errors"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-provider-errors}}
+  - id: ev-kb-policy
+    component_id: platform-kb
+    kind: log
+    title: POLICY.md
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-policy}}
+
+actions:
+  - id: adapter-rollback
+    component_id: gemini-adapter
+    title: Roll back to image 2026.12.01
+    description: "Pi 1.8.0 + copperline-route 0.2: no mid-session model switches. New sessions pick it up at once."
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: gemini-adapter}}
+  - id: adapter-restart
+    component_id: gemini-adapter
+    title: Restart the Google adapter
+    description: Restarts Pi's Google provider in the running sessions.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: gemini-adapter}}
+  - id: calls-redrive
+    component_id: gemini-calls
+    title: Resume the failed sessions
+    description: Sends every failed Gemini call again from the session file, with attempts reset to 0.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: store.redrive, params: {component_id: gemini-calls}}
+  - id: calls-purge
+    component_id: gemini-calls
+    title: Clear the Gemini call queue
+    description: Drops every pending and failed Gemini call. Those sessions end and their work is lost.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: gemini-calls}}
+  - id: google-key-rotate
+    component_id: google-ai
+    title: Rotate the Gemini API key
+    description: Issues a new key; the old one keeps working for 30 minutes.
+    target_kinds: [external_api]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: api.rotate_key, params: {component_id: google-ai, grace_min: 30}}
+  - id: tile-revert
+    component_id: cost-dashboard
+    title: Revert the spend tile
+    description: Puts back the tile revision before 11:55.
+    target_kinds: [dashboard]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: dashboard.revert, params: {component_id: cost-dashboard}}

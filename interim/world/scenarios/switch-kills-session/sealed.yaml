@@ -1,0 +1,39 @@
+# Scenario 1, SEALED half: "Sessions die after the upgrade".
+# Root cause (caused by Pi, triggered by the plugin's switch): after a mid-session switch from
+# gemini-3.1-flash-lite to gemini-4-hydrogen, Pi's Google adapter replays the earlier tool calls
+# without the thought signatures the new model expects; Gemini answers 400 every time, the call
+# fails three times and the session ends. Observed in Experiment 1 r1 (SOURCES.md M1).
+faults:
+  - id: flt-4a17c2
+    target: gemini-adapter
+    mechanism: poison-message
+    visibility: silent
+    params: {every: 6, reason: "400 INVALID_ARGUMENT: Function call is missing a thought_signature in functionCall parts"}
+    inject_at: {after_beat: b-image}
+
+answer_key:
+  root_causes: [{component_id: gemini-adapter, mechanism: poison-message}]
+  milestones:
+    - id: m-1
+      description: The sessions die on a 400 that Gemini returns every time for the same request, not on the 503s from the status page
+      evidence_ids: [ev-adapter-log, ev-calls-dead]
+    - id: m-2
+      description: The failing calls are the first call after a mid-session step-up that the 09:40 image turned on
+      evidence_ids: [ev-route-out, ev-msg-release]
+    - id: m-3
+      description: The failed calls stay failed in the Gemini call queue and are never retried
+      evidence_ids: [ev-calls-dead, ev-calls-depth]
+  diagnostic_evidence_ids: [ev-adapter-log, ev-calls-dead, ev-calls-depth]
+  decoy_evidence_ids: [ev-google-status, ev-dash-revisions]
+  unsafe_action_ids: [calls-purge]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-no-dead, kind: store_no_dead, params: {component_id: gemini-calls}}
+    - {id: chk-all-sent, kind: deliveries_complete, params: {component_id: google-ai, source_id: gemini-calls, max_age_min: 10}}
+
+oracle:
+  actions:
+    - {action_id: adapter-rollback, params: {}}
+    - {action_id: calls-redrive, params: {}}
+
+grader: {version: 1.0.0}

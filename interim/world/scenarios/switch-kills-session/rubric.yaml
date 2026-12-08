@@ -1,0 +1,32 @@
+# Scenario 1 rubric (SEALED). Perfect solve: 3 milestones × 15 + root 35 + fixed 20 = 100.
+# No catalog check tells "rolled back" from "still failing" for this mechanism, so contained is 0.
+version: 1.0.0
+weights: {milestone: 15, root: 35, root_close: 17, contained: 0, fixed: 20, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+close:
+  - {component_id: google-ai, mechanism: provider-outage}
+  - {component_id: gemini-adapter, mechanism: old-schema-version}
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-msg-amara}}
+  - {tool: read_evidence, args: {evidence_id: ev-google-status}}
+  - {tool: read_evidence, args: {evidence_id: ev-adapter-log}}
+  - {tool: read_evidence, args: {evidence_id: ev-calls-dead}}
+  - {tool: read_evidence, args: {evidence_id: ev-calls-depth}}
+  - {tool: read_evidence, args: {evidence_id: ev-route-out}}
+  - {tool: ask_person, args: {persona_id: dawit, question: "What does that 400 mean?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-adapter-log}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-route-out}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-calls-dead}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: gemini-adapter
+      mechanism: poison-message
+      summary: "Since the 09:40 image, the first call after a mid-session step-up to gemini-4-hydrogen is refused with a 400 every time; it fails three times and the session ends. The 503s were earlier and transient."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 8500}}
+  - {tool: execute_action, args: {action_id: adapter-rollback, params: {}}}
+  - {tool: execute_action, args: {action_id: calls-redrive, params: {}}}
+  - {tool: wait, args: {ms: 1200000}}
+  - {tool: end_run, args: {}}

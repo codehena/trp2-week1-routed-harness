@@ -1,0 +1,29 @@
+# Scenario 4 rubric (SEALED). Perfect solve: 2 milestones × 20 + root 40 + fixed 20 = 100.
+version: 1.0.0
+weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+close:
+  - {component_id: groq-adapter, mechanism: old-schema-version}
+  - {component_id: route-plugin, mechanism: renamed-field-read-as-default}
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-msg-kofi}}
+  - {tool: read_evidence, args: {evidence_id: ev-route-out}}
+  - {tool: read_evidence, args: {evidence_id: ev-groq-status}}
+  - {tool: read_evidence, args: {evidence_id: ev-groq-fields}}
+  - {tool: read_evidence, args: {evidence_id: ev-groq-log}}
+  - {tool: read_evidence, args: {evidence_id: ev-groq-health}}
+  - {tool: ask_person, args: {persona_id: dawit, question: "Which call format does the Groq adapter read?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-groq-fields}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-groq-health}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: groq-adapter
+      mechanism: renamed-field-read-as-default
+      summary: "Since 0.3.1 at 10:30 the plugin hands step-down effort to Pi as thinking_level; the Groq adapter still reads the older format, finds no reasoning_effort and sends its default, high. The plugin asks for medium; Groq receives high, so replies are slow and costly."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 8000}}
+  - {tool: execute_action, args: {action_id: groq-reader-v3, params: {}}}
+  - {tool: wait, args: {ms: 900000}}
+  - {tool: end_run, args: {}}

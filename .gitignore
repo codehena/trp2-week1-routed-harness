@@ -26,3 +26,6 @@ Thumbs.db
 
 # Pi working folder mounted into the container
 sandbox/
+
+# Interim upload bundle (rebuilt by scripts/interim_pack.py)
+interim/*.zip

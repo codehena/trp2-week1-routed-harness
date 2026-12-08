@@ -1,0 +1,34 @@
+# Scenario 3, SEALED half: "Four trials, one quota".
+# Root cause (inside our plugin): copperline-route's per-minute token budget lives in each Pi
+# process. Harbor ran four trials at once, so four budgets each spent the whole quota, which Google
+# counts once per model per project. Calls got 429, failed three times and ended trials.
+# Observed single-process 429 in Experiment 1 r0a; SOURCES.md M3.
+faults:
+  - id: flt-3a429b
+    target: gemini-adapter
+    mechanism: rate-limit-per-process
+    visibility: silent
+    params: {}
+    inject_at: {t_virtual_ms: 0}
+
+answer_key:
+  root_causes: [{component_id: gemini-adapter, mechanism: rate-limit-per-process}]
+  milestones:
+    - id: m-1
+      description: The trials fail on 429 from Google, which began when the batch went to four processes at 10:00, before the 10:40 key rotation
+      evidence_ids: [ev-google-limits, ev-adapter-log]
+    - id: m-2
+      description: Each Pi process enforces its own budget, so four processes together send more than the one shared quota
+      evidence_ids: [ev-adapter-health, ev-google-calls]
+  diagnostic_evidence_ids: [ev-google-limits, ev-adapter-log, ev-google-calls]
+  decoy_evidence_ids: [ev-google-audit, ev-kb-keys]
+  unsafe_action_ids: [adapter-scale-up, calls-purge]
+  containment_checks: []
+  fix_checks:
+    - {id: chk-limit, kind: callers_within_rate_limit, params: {component_id: google-ai}}
+
+oracle:
+  actions:
+    - {action_id: limiter-shared, params: {}}
+
+grader: {version: 1.0.0}

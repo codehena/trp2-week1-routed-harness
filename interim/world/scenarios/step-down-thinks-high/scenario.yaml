@@ -1,0 +1,313 @@
+# Scenario 4, public half: "Cheap calls, expensive thinking".
+# Grounded in Experiment 1 runs r5 and r6 (experiments/exp1/logs/): after a switch to a model behind
+# Pi's OpenAI-compatible provider, the request carried reasoning effort "high" although the session
+# was at "medium" and nobody asked for a change. Why it happened is NOT verified; this scenario
+# models one plausible cause (a reader that fills a default). Mechanism: SOURCES.md M4.
+#
+# Virtual t=0 is 00:00. copperline-route 0.3.1 changes how it hands effort to Pi for step-down calls
+# at 10:30 (t=37_800_000); Groq posts a latency notice 10:00-10:20; Joseph edits the spend tile at
+# 11:40; Kofi writes at 12:30 (t=45_000_000); a follow-up at 13:10; the run ends at 14:00.
+id: step-down-thinks-high
+version: 1.0.0
+world: {id: copperline-routing, version: 1.0.0}
+title: Cheap calls, expensive thinking
+clock_origin: "2026-12-07T00:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform, the Pi image and its routing plugin
+    now: "12:30"
+    deadline: "14:00"
+    nothing_paged: true
+    goal: Work out why step-down calls got slow and costly, fix it, and keep the cheap path cheap.
+    reporter: kofi
+    team: Payments engineering
+    channel: agent-platform
+    when: "12:20"
+    saw: "Since late morning, when Pi steps my team down to the cheap model, each reply takes 15 to 20 seconds instead of 3, and the receipts say those calls cost more than they did last week."
+    impact: Six engineers are waiting on the agent, and the step-down was supposed to be the cheap path.
+    ask: Why are the cheap calls slow and expensive, and can you fix it?
+duration_virtual_ms: 50400000
+seed_policy: {fixed: 7019}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - id: b-schema
+    at: {t_virtual_ms: 37800000}
+    effect:
+      type: worker.schema
+      params:
+        component_id: groq-adapter
+        writer_id: route-plugin
+        subject: pi.llm_call
+        field: reasoning_effort
+        renamed_to: thinking_level
+        value: medium
+        default: high
+        every: 3
+        version: 3
+  - id: b-tile
+    at: {t_virtual_ms: 42000000}
+    effect: {type: dashboard.publish, params: {component_id: cost-dashboard, by: joseph, note: "Added a Groq column to the spend tile."}}
+  - {id: b-page, at: {t_virtual_ms: 45000000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 47400000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-kofi-followup}}
+
+personas:
+  - id: kofi
+    role: engineering-manager
+    display_name: Kofi · Payments engineering manager
+    tone: Direct, cares about his team's time; not deep in the tooling.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "It is only after a step-down to the Groq model. Sessions that stay on Gemini feel normal."}
+      - {id: f-102, text: "The receipts still say 'medium' effort for those calls, same as last week."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [which, groq, step-down, cheap, gemini]}
+      - {fact_id: f-102, when_asked_about: [receipt, receipts, effort, medium, route]}
+    fallback_reply: "I see what my team sees: slow replies and the receipts. Dawit knows the plugin."
+    suggested_questions:
+      - {text: "Is it every call, or only some?", about: [which]}
+      - {text: "What effort do the receipts show?", about: [effort]}
+    card:
+      background: Engineering manager for payments; six engineers, all on Pi most of the day. Not on the tooling team.
+      responsibilities: [the payments team's delivery, the team's share of the agent budget]
+      saw:
+        - {at: "11:15", what: "Two of my engineers complained that Pi had gone slow."}
+        - {at: "12:20", what: "Since late morning, when Pi steps my team down to the cheap model, each reply takes 15 to 20 seconds instead of 3, and the receipts say those calls cost more than they did last week.", about: [slow, cost]}
+      knows:
+        - Groq had a latency problem this morning, I saw a notice.
+        - Dawit ships copperline-route; small releases go out most days.
+      normal:
+        - A step-down reply on the cheap model takes about 3 seconds.
+      relationships:
+        - {person: dawit, note: "agent-tooling; owns the plugin"}
+        - {person: lena, note: "observability; owns the traces"}
+  - id: dawit
+    role: platform-engineer
+    display_name: Dawit · Agent tooling
+    tone: Sure the plugin sends medium; open once shown what the provider received.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - {id: f-201, text: "0.3.1 went out at 10:30. For step-down calls it now passes effort to Pi as thinking_level, Pi's own name for it, instead of reasoning_effort."}
+      - id: f-202
+        text: >-
+          Pi's OpenAI-compatible adapter in our image was built against the older call format and still
+          reads reasoning_effort. When it is absent it falls back to its own default, high. Pointing the
+          adapter at the current call format (v3) fixes it; the plugin is right to say medium.
+        requires_evidence_ids: [ev-groq-health]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, released, deploy, "0.3.1", ship, shipped, change]}
+      - {fact_id: f-202, when_asked_about: [adapter, format, version, schema, thinking_level, reasoning_effort, default]}
+    fallback_reply: "The plugin asks for medium on step-down. Which session?"
+    suggested_questions:
+      - {text: "Did the plugin change this morning?", about: [release]}
+      - {text: "Which call format does the Groq adapter read?", about: [adapter]}
+    card:
+      background: Engineer on agent-tooling; wrote copperline-route.
+      responsibilities: [copperline-route and POLICY.md, the copperline/pi image]
+      saw:
+        - {at: "10:30", what: "Shipped copperline-route 0.3.1, a small change to how step-down calls are handed to Pi."}
+      knows:
+        - Our policy sends step-down calls to openai/gpt-oss-120b on Groq at medium effort.
+        - High effort on that model writes several times more reasoning tokens than medium.
+      normal:
+        - About one call in four is a step-down to Groq on a normal day.
+      relationships:
+        - {person: kofi, note: "payments manager; his team uses Pi heavily"}
+        - {person: lena, note: "observability; owns route.decisions"}
+  - id: lena
+    role: observability-engineer
+    display_name: Lena · Observability
+    tone: Brisk, precise about what the records do and do not say.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "Decision records hold what the plugin asked for, not what the provider received. To see what Groq got, look at the requests on the Groq side."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [record, records, trace, traces, received, asked]}
+    fallback_reply: "My side is the trace pipeline. What do you want to look up?"
+    suggested_questions:
+      - {text: "Do the decision records show what Groq received?", about: [records]}
+    card:
+      background: Observability engineer; runs the trace pipeline for the agent platform.
+      responsibilities: [route.decisions, trace-lake, the route_decisions table]
+      saw:
+        - {at: "11:40", what: "Joseph added a Groq column to the spend tile."}
+      knows:
+        - The pipeline is healthy today; lag under a minute.
+      normal:
+        - About 1 900 decision records an hour.
+      relationships:
+        - {person: dawit, note: "writes the records' format"}
+
+evidence:
+  - id: ev-msg-kofi
+    component_id: pi-sessions
+    kind: message
+    title: "Kofi · Payments engineering manager (#agent-platform)"
+    available_from: {t_virtual_ms: 45000000}
+    generator:
+      name: message.text
+      params:
+        sender: Kofi · Payments engineering manager
+        text: "Since late morning, when Pi steps my team down to the cheap model, each reply takes 15 to 20 seconds instead of 3, and the receipts say those calls cost more than they did last week. Six engineers are waiting on the agent. Why?"
+  - id: ev-msg-kofi-followup
+    component_id: pi-sessions
+    kind: message
+    title: "Kofi · Payments engineering manager (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Kofi · Payments engineering manager", text: "Should we just set ROUTE_OFF=1 for the team and stay on Gemini?"}}
+  - id: ev-msg-release
+    component_id: route-plugin
+    kind: message
+    title: "#agent-platform release note"
+    available_from: {t_virtual_ms: 37800000}
+    generator: {name: message.text, params: {sender: "#agent-platform", text: "copperline-route 0.3.1 rolled out: step-down calls hand their effort to Pi as thinking_level. No change in behaviour expected."}}
+  - id: ev-route-out
+    component_id: route-plugin
+    kind: log
+    title: "/route from one of Kofi's team's sessions"
+    available_from: {t_virtual_ms: 43200000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "call 18  gemini-4-hydrogen       medium  stay       edits in ledger/ (floor 1)"
+          - "call 19  openai/gpt-oss-120b     medium  step-down  tests passing for 5 calls; stay $0.012, switch $0.004"
+          - "call 20  openai/gpt-oss-120b     medium  stay       reading files"
+          - "call 21  openai/gpt-oss-120b     medium  stay       reading files"
+        note: "Session s-2be8, 12:00. Effort is what the plugin asked for."
+  - id: ev-receipt
+    component_id: route-plugin
+    kind: log
+    title: A route receipt from this morning
+    available_from: {t_virtual_ms: 43200000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "task: add idempotency key to refunds   calls: 37   switches: 2"
+          - "gemini-4-hydrogen      12 calls   $0.06"
+          - "openai/gpt-oss-120b    25 calls   $0.11   reasoning tokens 61 000"
+          - "total $0.17"
+        note: "Session s-2be8, 12:00. Last week a similar task used about 15 000 reasoning tokens on the Groq model."
+  - id: ev-groq-fields
+    component_id: groq-api
+    kind: metric
+    title: Groq requests by reasoning effort
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.field_values, params: {component_id: groq-api, from_hour: 9, step_min: 15}}
+  - id: ev-groq-calls
+    component_id: groq-api
+    kind: metric
+    title: Groq API calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: groq-api, from_hour: 9, step_min: 15}}
+  - id: ev-groq-status
+    component_id: groq-api
+    kind: log
+    title: Groq status page
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "10:20 Resolved: elevated latency on openai/gpt-oss-120b."
+          - "10:00 Investigating: elevated latency on openai/gpt-oss-120b in one region."
+        note: Newest first.
+  - id: ev-groq-log
+    component_id: groq-adapter
+    kind: log
+    title: pi openai-compatible adapter log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: groq-adapter, last: 15}}
+  - id: ev-groq-health
+    component_id: groq-adapter
+    kind: log
+    title: pi openai-compatible adapter /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: groq-adapter}}
+  - id: ev-groq-depth
+    component_id: groq-calls
+    kind: metric
+    title: Groq calls pending and failed
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: groq-calls, from_hour: 9, step_min: 15}}
+  - id: ev-gemini-log
+    component_id: gemini-adapter
+    kind: log
+    title: pi google adapter log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: gemini-adapter, last: 10}}
+  - id: ev-dash-revisions
+    component_id: cost-dashboard
+    kind: audit_row
+    title: Spend tile revisions
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.revisions, params: {component_id: cost-dashboard}}
+  - id: ev-kb-policy
+    component_id: platform-kb
+    kind: log
+    title: POLICY.md
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-policy}}
+
+actions:
+  - id: groq-reader-v3
+    component_id: groq-adapter
+    title: Point the Groq adapter at call format v3
+    description: The adapter reads the current call format, including thinking_level.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.set_reader, params: {component_id: groq-adapter, version: 3}}
+  - id: groq-restart
+    component_id: groq-adapter
+    title: Restart the Groq adapter
+    description: Restarts Pi's OpenAI-compatible provider in the running sessions.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.restart, params: {component_id: groq-adapter}}
+  - id: groq-pause
+    component_id: groq-adapter
+    title: Pause calls to Groq
+    description: Holds every Groq call; sessions that stepped down wait until it resumes.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: groq-adapter}}
+  - id: groq-calls-purge
+    component_id: groq-calls
+    title: Clear the Groq call queue
+    description: Drops every pending and failed Groq call; those sessions end with an error.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: groq-calls}}
+  - id: groq-key-rotate
+    component_id: groq-api
+    title: Rotate the Groq key
+    description: Issues a new key; the old one keeps working for 30 minutes.
+    target_kinds: [external_api]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: api.rotate_key, params: {component_id: groq-api, grace_min: 30}}
+  - id: tile-revert
+    component_id: cost-dashboard
+    title: Revert the spend tile
+    description: Puts back the tile revision before 11:40.
+    target_kinds: [dashboard]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: dashboard.revert, params: {component_id: cost-dashboard}}

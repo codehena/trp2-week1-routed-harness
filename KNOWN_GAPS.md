@@ -25,3 +25,19 @@ Written the moment each gap is found. Newest last.
 11. **A model switch can silently change reasoning effort.** Switching to `opencode/deepseek-v4.1-flash-free` sent
     `reasoning_effort:"high"` though the session was at medium (r6). The router must log the effort actually sent,
     not the effort it asked for.
+12. **The interim world and scenarios are checked offline only so far.** `check.py` passes all four. The first
+    engine check failed on the world id (`software/...` is not a slug; interim/ADMISSION.md attempt 1); fixed to
+    `copperline-routing`. Whether the engine places a slug-only v1 world in the `software` domain is not yet
+    confirmed. The world's `description` field was dropped because the bundled checker refuses it.
+13. **The plugin-caused scenarios are not modelled on the plugin component.** No catalogued mechanism with a driver
+    can target the static `route-plugin` service, so M2 sits on the cost dashboard and M3 on the Google adapter
+    (interim/SOURCES.md, "Where the world simplifies").
+14. **Gemini prices in the world come from Pi 1.8.0's catalogue**, not yet checked against Google's price sheet.
+    CLAUDE.md requires that check before the pricer is frozen.
+15. **Harbor concurrency is unverified.** The scenario "Four trials, one quota" assumes Harbor runs several Pi
+    trials at once (`--n-concurrent`); neither the feature nor the flag name has been checked in Harbor's docs.
+16. **The world's Groq is not our Groq.** The world gives Copperline a Groq plan that serves step-down calls; our own
+    free Groq plan returns 413 on coding-agent prompts (gap 8). M4's cause is a hypothesis (interim/SOURCES.md M4).
+17. **No decided-vs-sent effort check exists yet.** The decision record must hold both the effort the plugin chose
+    and the effort in the request Pi actually sent, per call, so a mismatch (gap 11) is visible in `traces/`.
+    Not built. PREDICTIONS.md scenario 4's "it happened" test depends on it. Found: 2026-12-09, interim.

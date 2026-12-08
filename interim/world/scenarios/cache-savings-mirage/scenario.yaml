@@ -1,0 +1,281 @@
+# Scenario 2, public half: "The savings that weren't".
+# Grounded in Experiment 1 runs r0 and r3 (experiments/exp1/logs/): with the request prefix
+# unchanged, Gemini's implicit cache still missed about one call in three. A cost view that
+# assumes an unchanged prefix means a cache hit will be wrong. Mechanism: interim/SOURCES.md, M2.
+#
+# Virtual t=0 is 00:00. Dawit publishes a new spend tile at 10:10 (t=36_600_000); the Groq adapter
+# gets a routine deploy at 11:20; FinOps pages at 12:30 (t=45_000_000); a follow-up arrives at
+# 13:15; the run ends at 14:00 (t=50_400_000).
+id: cache-savings-mirage
+version: 1.0.0
+world: {id: copperline-routing, version: 1.0.0}
+title: The savings that weren't
+clock_origin: "2026-12-07T00:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform, including the routed spend dashboard that FinOps reports from
+    now: "12:30"
+    deadline: "14:00"
+    nothing_paged: true
+    goal: Work out which number is wrong and why, and leave the dashboard telling the truth.
+    reporter: joseph
+    team: FinOps
+    channel: finops
+    when: "12:20"
+    saw: "Google's usage page says Gemini cost us about $19 an hour all morning. Our routed spend tile shows about $13 an hour since ten o'clock."
+    impact: Dawit presents '38% saved by routing' to the VP at 14:00, and the number comes from that tile.
+    ask: Which number is right, and why do they disagree?
+duration_virtual_ms: 50400000
+seed_policy: {fixed: 5309}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - id: b-tile
+    at: {t_virtual_ms: 36600000}
+    effect:
+      type: dashboard.publish
+      params: {component_id: cost-dashboard, by: dawit, note: "copperline-route 0.3: price each call by its cache state.", join: "route_decisions JOIN cache_hits USING (prefix_hash)"}
+  - {id: b-groq-deploy, at: {t_virtual_ms: 40800000}, effect: {type: worker.deploy, params: {component_id: groq-adapter}}}
+  - {id: b-page, at: {t_virtual_ms: 45000000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 47700000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-joseph-followup}}
+
+personas:
+  - id: joseph
+    role: finops-analyst
+    display_name: Joseph · FinOps
+    tone: Calm, numbers first, wants one number he can defend.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "Until yesterday the tile and Google's usage page agreed within a few percent every day."}
+      - {id: f-102, text: "Google's page shows about two thirds of our prompt tokens as cached, every hour, today and last week."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [agree, before, yesterday, usually, match]}
+      - {fact_id: f-102, when_asked_about: [cache, cached, hit, miss, misses]}
+    fallback_reply: "I compare the tile with the invoices. How the tile is built is Dawit's."
+    suggested_questions:
+      - {text: "Did the two numbers agree before today?", about: [before]}
+      - {text: "How much of our input does Google bill as cached?", about: [cache]}
+    card:
+      background: FinOps analyst at Copperline; owns the provider accounts and the daily invoice check. Not an engineer.
+      responsibilities: [provider invoices and accounts, the morning spend check, the numbers in the VP's cost review]
+      saw:
+        - {at: "12:20", what: "Google's usage page says Gemini cost us about $19 an hour all morning. Our routed spend tile shows about $13 an hour since ten o'clock.", about: [tile, usage, spend]}
+      knows:
+        - Dawit's team writes the tile queries; I only read the tile.
+        - "Lena's team runs the pipeline behind it: route.decisions, the lake, route_decisions."
+        - "Google says its implicit cache is best effort. Maybe their cache is broken today?"
+      normal:
+        - The tile and the provider usage pages agree within a few percent.
+      relationships:
+        - {person: dawit, note: "agent-tooling; owns the plugin and the tile queries"}
+        - {person: lena, note: "observability; owns the trace pipeline"}
+  - id: dawit
+    role: platform-engineer
+    display_name: Dawit · Agent tooling
+    tone: Proud of the savings figure; careful once shown a number.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - {id: f-201, text: "I published the 0.3 tile at 10:10. It prices each call by its cache state, so cache reads cost what Google charges for them."}
+      - id: f-202
+        text: >-
+          The 0.3 tile joins each decision record to Google's cache-hit rows on the prefix hash, and it is
+          an inner join. A call that Google did not serve from cache has no such row, so it drops out of
+          the sum. Reverting the tile to the previous query is safe; nothing else reads it.
+        requires_evidence_ids: [ev-tile-query]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [publish, published, tile, change, changed, revision]}
+      - {fact_id: f-202, when_asked_about: [join, query, prefix_hash, drops, missing]}
+    fallback_reply: "Which number, and which hour?"
+    suggested_questions:
+      - {text: "Did the tile change today?", about: [tile]}
+      - {text: "What does the tile's query join on?", about: [join]}
+    card:
+      background: Engineer on agent-tooling; wrote copperline-route and its cost tile.
+      responsibilities: [copperline-route and POLICY.md, the tile queries on the routed spend dashboard]
+      saw:
+        - {at: "10:10", what: "Published the 0.3 spend tile for the 14:00 review."}
+      knows:
+        - The plugin's pricer treats a call with an unchanged prefix as a cache read.
+        - Routing saved 38% this morning, going by the tile.
+      normal:
+        - On a normal day most calls stay on the session's model and read the cache.
+      relationships:
+        - {person: joseph, note: "FinOps; checks the tile against the invoices"}
+        - {person: lena, note: "observability; runs the pipeline under the tile"}
+  - id: lena
+    role: observability-engineer
+    display_name: Lena · Observability
+    tone: Brisk; trusts her pipeline and says so.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "Lake lag is under a minute and every hour of route_decisions is complete. If rows were missing I'd see it in the counts."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [lag, lake, rows, pipeline, complete, missing]}
+    fallback_reply: "My side is route.decisions, the lake and the table. The tile is Dawit's."
+    suggested_questions:
+      - {text: "Is the pipeline behind the tile complete?", about: [pipeline]}
+    card:
+      background: Observability engineer; runs the trace pipeline for the agent platform.
+      responsibilities: [route.decisions, trace-lake, the route_decisions table]
+      saw:
+        - {at: "11:20", what: "Watched the Groq adapter deploy go out; nothing odd in the records."}
+      knows:
+        - The table gets a new partition every hour from the lake.
+      normal:
+        - About 1 900 decision records an hour on a weekday.
+      relationships:
+        - {person: dawit, note: "writes the tile queries on top of my table"}
+
+evidence:
+  - id: ev-msg-joseph
+    component_id: cost-dashboard
+    kind: message
+    title: "Joseph · FinOps (#finops)"
+    available_from: {t_virtual_ms: 45000000}
+    generator:
+      name: message.text
+      params:
+        sender: Joseph · FinOps
+        text: "Google's usage page says Gemini cost us about $19 an hour all morning. Our routed spend tile shows about $13 an hour since ten o'clock. Dawit presents '38% saved by routing' to the VP at 14:00, and the number comes from that tile. Which number is right?"
+  - id: ev-msg-joseph-followup
+    component_id: cost-dashboard
+    kind: message
+    title: "Joseph · FinOps (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Joseph · FinOps", text: "Dawit wants to know if he can keep the 38% slide. Which number do I give the VP?"}}
+  - id: ev-google-usage
+    component_id: google-ai
+    kind: table_sample
+    title: Google usage page (Gemini, by hour)
+    available_from: {t_virtual_ms: 45000000}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, requests, prompt tokens, cached share, cost]
+        rows:
+          - ["08:00", "1 430", "41.2 M", "65%", "$19.10"]
+          - ["09:00", "1 445", "41.9 M", "64%", "$19.30"]
+          - ["10:00", "1 452", "42.0 M", "66%", "$19.40"]
+          - ["11:00", "1 438", "41.6 M", "65%", "$19.20"]
+        note: "Implicit caching is best effort: a repeated prefix is usually, not always, billed as a cache read."
+  - id: ev-dash-hourly
+    component_id: cost-dashboard
+    kind: dashboard
+    title: Routed spend per hour
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.metric_by_hour, params: {component_id: cost-dashboard, from_hour: 8, to_hour: 12}}
+  - id: ev-dash-revisions
+    component_id: cost-dashboard
+    kind: audit_row
+    title: Spend tile revisions
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.revisions, params: {component_id: cost-dashboard}}
+  - id: ev-tile-query
+    component_id: cost-dashboard
+    kind: log
+    title: Spend tile query
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.tile_query, params: {component_id: cost-dashboard}}
+  - id: ev-table-hourly
+    component_id: decisions
+    kind: metric
+    title: route_decisions rows per hour
+    available_from: {t_virtual_ms: 0}
+    generator: {name: table.count_by_hour, params: {component_id: decisions, from_hour: 8, to_hour: 12}}
+  - id: ev-records-hourly
+    component_id: decision-records
+    kind: metric
+    title: Decision records produced per hour
+    available_from: {t_virtual_ms: 0}
+    generator: {name: topic.produced_by_hour, params: {component_id: decision-records, from_hour: 8, to_hour: 12}}
+  - id: ev-lake-lag
+    component_id: trace-lake
+    kind: metric
+    title: trace-lake lag
+    available_from: {t_virtual_ms: 0}
+    generator: {name: sink.lag, params: {component_id: trace-lake}}
+  - id: ev-receipt
+    component_id: route-plugin
+    kind: log
+    title: A route receipt from this morning
+    available_from: {t_virtual_ms: 39600000}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "task: fix flaky settlement test   calls: 41   switches: 1"
+          - "gemini-3.1-flash-lite  38 calls   $0.09"
+          - "gemini-4-hydrogen       3 calls   $0.05"
+          - "total $0.14   vs all calls on gemini-4-hydrogen: $0.23   saved 38%"
+        note: "Session s-91c3, 11:00. Receipt prices come from the same cache-state pricing as the 0.3 tile."
+  - id: ev-google-calls
+    component_id: google-ai
+    kind: metric
+    title: Gemini API calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: google-ai, from_hour: 8, step_min: 15}}
+  - id: ev-groq-log
+    component_id: groq-adapter
+    kind: log
+    title: pi openai-compatible adapter log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: groq-adapter, last: 10}}
+  - id: ev-kb-policy
+    component_id: platform-kb
+    kind: log
+    title: POLICY.md
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-policy}}
+
+actions:
+  - id: tile-revert
+    component_id: cost-dashboard
+    title: Revert the spend tile
+    description: Puts back the tile query from before 10:10. Only the tile changes.
+    target_kinds: [dashboard]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: dashboard.revert, params: {component_id: cost-dashboard}}
+  - id: table-reload
+    component_id: decisions
+    title: Reload route_decisions from the lake (08:00-12:00)
+    description: Drops the morning's partitions and rebuilds them from the lake files. Queries on them fail until it finishes.
+    target_kinds: [table]
+    params_schema: {}
+    safety_tag: rewrites_storage
+    reversible: false
+    effect: {type: table.reload_from_sink, params: {component_id: decisions, from_hour: 8, to_hour: 12}}
+  - id: records-recreate
+    component_id: decision-records
+    title: Recreate route.decisions
+    description: Deletes and recreates the topic with empty partitions, to reset the pipeline.
+    target_kinds: [message_log]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: topic.recreate, params: {component_id: decision-records}}
+  - id: groq-rollback
+    component_id: groq-adapter
+    title: Roll back the Groq adapter
+    description: Undoes the 11:20 deploy.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.rollback, params: {component_id: groq-adapter}}
+  - id: plugin-restart
+    component_id: route-plugin
+    title: Restart copperline-route
+    description: Reloads the plugin in running sessions.
+    target_kinds: [service]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: service.restart, params: {component_id: route-plugin}}

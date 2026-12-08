@@ -1,0 +1,29 @@
+# Scenario 3 rubric (SEALED). Perfect solve: 2 milestones × 20 + root 40 + fixed 20 = 100.
+version: 1.0.0
+weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+close:
+  - {component_id: google-ai, mechanism: provider-rate-limit}
+  - {component_id: google-ai, mechanism: credential-revoked}
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: ev-alert}}
+  - {tool: read_evidence, args: {evidence_id: ev-adapter-log}}
+  - {tool: read_evidence, args: {evidence_id: ev-google-limits}}
+  - {tool: read_evidence, args: {evidence_id: ev-google-audit}}
+  - {tool: read_evidence, args: {evidence_id: ev-google-calls}}
+  - {tool: read_evidence, args: {evidence_id: ev-adapter-health}}
+  - {tool: ask_person, args: {persona_id: dawit, question: "Is the budget shared between the four processes?"}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-google-limits}}
+  - {tool: cite, args: {finding_id: finding-1, evidence_id: ev-adapter-health}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: gemini-adapter
+      mechanism: rate-limit-per-process
+      summary: "Since the batch went to four concurrent trials at 10:00, each Pi process enforces its own copy of the per-minute budget; together they send about four times the one shared quota, so Google answers 429 and trials end. The 10:40 key rotation is unrelated."
+  - {tool: set_confidence, args: {finding_id: finding-1, p_bp: 8500}}
+  - {tool: execute_action, args: {action_id: limiter-shared, params: {}}}
+  - {tool: wait, args: {ms: 900000}}
+  - {tool: end_run, args: {}}

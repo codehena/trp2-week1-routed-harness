@@ -1,0 +1,276 @@
+# Scenario 3, public half: "Four trials, one quota".
+# Grounded in Experiment 1 run r0a (sandbox/exp1/r0a-flashlite-bigfile-429/, summarised in
+# experiments/exp1/README.md): one Pi process on gemini-3.1-flash-lite hit 429 RESOURCE_EXHAUSTED on
+# the free tier's 250 000 input tokens per model per minute. Harbor runs several Pi trials at once,
+# and copperline-route keeps its token budget inside each Pi process. Mechanism: SOURCES.md M3.
+#
+# Virtual t=0 is 00:00. The provider quota stands from t=0. Priya starts a Harbor tuning batch with
+# four concurrent trials at 10:00 (t=36_000_000); FinOps rotates the Gemini key at 10:40; the error
+# alert pages at 11:30 (t=41_400_000); a follow-up arrives at 12:10; the run ends at 13:00.
+id: shared-quota-429
+version: 1.0.0
+world: {id: copperline-routing, version: 1.0.0}
+title: Four trials, one quota
+clock_origin: "2026-12-07T00:00:00Z"
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's agent platform, including the Pi image that Harbor CI runs
+    now: "11:30"
+    deadline: "13:00"
+    goal: Work out why the batch's calls are failing, stop it, and let the batch finish.
+    alert: "harbor-ci: trial errors 31% over 30 min (batch tune-1207, 40 SWE-rebench tasks)"
+    threshold: trial error rate above 20% for 15 minutes
+    channel: eval-infra
+    when: "11:30"
+    impact: The tuning batch that sets this week's routing thresholds is failing; failed trials count as failed tasks in the results.
+    ask: Find out why the trials are failing and get the batch healthy.
+duration_virtual_ms: 46800000
+seed_policy: {fixed: 6211}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-quota, at: {t_virtual_ms: 0}, effect: {type: api.rate_limit, params: {component_id: google-ai, per_min: 40, penalty_min: 1}}}
+  - {id: b-batch-scale, at: {t_virtual_ms: 36000000}, effect: {type: worker.scale, params: {component_id: gemini-adapter, replicas: 4}}}
+  - {id: b-batch-load, at: {t_virtual_ms: 36000000}, effect: {type: store.enqueue, params: {component_id: gemini-calls, count: 2400, attrs: {source: harbor}}}}
+  - {id: b-key, at: {t_virtual_ms: 38400000}, effect: {type: api.rotate_key, params: {component_id: google-ai, grace_min: 60}}}
+  - {id: b-page, at: {t_virtual_ms: 41400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 43800000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-priya-followup}}
+
+personas:
+  - id: priya
+    role: eval-engineer
+    display_name: Priya · Eval infra
+    tone: Methodical; wants the batch finished today.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "I started tune-1207 at 10:00 with n-concurrent 4. Last week's batches ran one trial at a time and never errored."}
+      - {id: f-102, text: "The failed trials all end with a 429 from Google after three attempts. Every trial in this batch starts on gemini-3.1-flash-lite."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [batch, concurrent, concurrency, started, harbor, n-concurrent]}
+      - {fact_id: f-102, when_asked_about: [error, errors, "429", fail, failed, failing]}
+    fallback_reply: "I run the batches; the plugin and the image are Dawit's."
+    suggested_questions:
+      - {text: "What changed in this batch?", about: [batch]}
+      - {text: "What error do the failed trials end with?", about: [error]}
+    card:
+      background: Eval infrastructure engineer; runs Harbor batches for agent-tooling.
+      responsibilities: [harbor-ci and its batches, the SWE-rebench task lists]
+      saw:
+        - {at: "10:00", what: "Started batch tune-1207 with four trials at a time, to finish before the evening."}
+        - {at: "11:30", what: "The trial error alert fired: 31% over half an hour.", about: [alert]}
+      knows:
+        - Each Harbor trial is its own Pi process in its own container.
+        - Joseph rotated the Gemini key this morning.
+      normal:
+        - A batch of 40 tasks errors on at most one or two trials.
+      relationships:
+        - {person: dawit, note: "agent-tooling; owns the image and the plugin"}
+        - {person: joseph, note: "FinOps; rotated the key"}
+  - id: dawit
+    role: platform-engineer
+    display_name: Dawit · Agent tooling
+    tone: Quick to suspect the key rotation; honest once shown evidence.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - {id: f-201, text: "copperline-route keeps a token budget so we stay under Google's per-minute quota; it waits before a call that would go over."}
+      - id: f-202
+        text: >-
+          The budget lives in each Pi process. Four trials means four budgets, each sure it may spend the
+          whole per-minute quota, while Google counts all four against one quota for the model. Making the
+          limiter shared across processes is the fix; then the batch just runs a bit slower.
+        requires_evidence_ids: [ev-adapter-health]
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [budget, limiter, quota, throttle, wait]}
+      - {fact_id: f-202, when_asked_about: [process, processes, shared, per-process, four, each]}
+    fallback_reply: "Which trial and what time? Is it the new key?"
+    suggested_questions:
+      - {text: "How does the plugin stay under the quota?", about: [budget]}
+      - {text: "Is the budget shared between trials?", about: [shared]}
+    card:
+      background: Engineer on agent-tooling; wrote copperline-route.
+      responsibilities: [copperline-route, the copperline/pi image]
+      saw:
+        - {at: "10:40", what: "Asked Joseph to rotate the Gemini key after it showed up in a CI log."}
+      knows:
+        - A rotated key should not change our quota, but I have not checked.
+      normal:
+        - Interactive sessions almost never see a 429.
+      relationships:
+        - {person: priya, note: "runs the Harbor batches"}
+        - {person: joseph, note: "FinOps; issues the keys"}
+  - id: joseph
+    role: finops-analyst
+    display_name: Joseph · FinOps
+    tone: Calm, numbers first.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "I rotated the Gemini key at 10:40. Same project, same quotas; the old key kept working for an hour."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [key, rotate, rotated, rotation]}
+    fallback_reply: "I hold the accounts and the keys, not the code."
+    suggested_questions:
+      - {text: "Did the key rotation change our limits?", about: [key]}
+    card:
+      background: FinOps analyst; owns the provider accounts and keys.
+      responsibilities: [provider accounts and key rotation, spending limits]
+      saw:
+        - {at: "10:40", what: "Rotated the Gemini key at Dawit's request."}
+      knows:
+        - None of our keys is near its spending limit this month.
+      normal:
+        - I rotate a key or two a month when one leaks into a log.
+      relationships:
+        - {person: dawit, note: "asked for the rotation"}
+
+evidence:
+  - id: ev-alert
+    component_id: harbor-ci
+    kind: message
+    title: "Alert: harbor-ci trial errors"
+    available_from: {t_virtual_ms: 41400000}
+    generator: {name: message.text, params: {sender: "alertmanager", text: "harbor-ci: trial errors 31% over 30 min (batch tune-1207, 40 SWE-rebench tasks). Threshold 20% for 15 min."}}
+  - id: ev-msg-priya-followup
+    component_id: harbor-ci
+    kind: message
+    title: "Priya · Eval infra (follow-up)"
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Priya · Eval infra", text: "Still failing. Should I raise n-concurrent to 8 so the batch finishes before the evening?"}}
+  - id: ev-batch
+    component_id: harbor-ci
+    kind: table_sample
+    title: Batch tune-1207 so far
+    available_from: {t_virtual_ms: 41400000}
+    generator:
+      name: static.table
+      params:
+        cols: [state, trials]
+        rows: [[passed, "9"], [failed tests, "5"], [error, "7"], [running, "4"], [queued, "15"]]
+        note: "harbor run --agent pi --n-concurrent 4, started 10:00. 'error' means the trial ended on an agent error, not a test result."
+  - id: ev-calls-depth
+    component_id: gemini-calls
+    kind: metric
+    title: Gemini calls pending and failed
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.depth, params: {component_id: gemini-calls, from_hour: 9, step_min: 10}}
+  - id: ev-calls-dead
+    component_id: gemini-calls
+    kind: table_sample
+    title: Latest failed Gemini calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: store.rows, params: {component_id: gemini-calls, status: dead, limit: 8}}
+  - id: ev-adapter-log
+    component_id: gemini-adapter
+    kind: log
+    title: pi google adapter log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: gemini-adapter, last: 15}}
+  - id: ev-adapter-health
+    component_id: gemini-adapter
+    kind: log
+    title: pi google adapter /health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: gemini-adapter}}
+  - id: ev-adapter-throughput
+    component_id: gemini-adapter
+    kind: metric
+    title: pi google adapter throughput
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: gemini-adapter, from_hour: 9, step_min: 10}}
+  - id: ev-google-limits
+    component_id: google-ai
+    kind: metric
+    title: Gemini API quota and limit hits
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.limits, params: {component_id: google-ai}}
+  - id: ev-google-calls
+    component_id: google-ai
+    kind: metric
+    title: Gemini API calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: google-ai, from_hour: 9, step_min: 10}}
+  - id: ev-google-audit
+    component_id: google-ai
+    kind: audit_row
+    title: Gemini account audit
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.audit, params: {component_id: google-ai}}
+  - id: ev-groq-calls
+    component_id: groq-api
+    kind: metric
+    title: Groq API calls
+    available_from: {t_virtual_ms: 0}
+    generator: {name: api.calls, params: {component_id: groq-api, from_hour: 9, step_min: 10}}
+  - id: ev-kb-keys
+    component_id: platform-kb
+    kind: log
+    title: "Policy: provider keys and limits"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-keys}}
+  - id: ev-kb-errors
+    component_id: platform-kb
+    kind: log
+    title: "Runbook: provider errors"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-provider-errors}}
+
+actions:
+  - id: limiter-shared
+    component_id: gemini-adapter
+    title: Share the token budget across processes
+    description: The plugin's per-minute budget is kept in one shared counter for every Pi process on this key, instead of one per process.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.set_limiter, params: {component_id: gemini-adapter, scope: shared}}
+  - id: adapter-scale-up
+    component_id: gemini-adapter
+    title: Raise the batch to 8 concurrent trials
+    description: Runs eight Pi processes instead of four, to finish the batch sooner.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.scale, params: {component_id: gemini-adapter, replicas: 8}}
+  - id: adapter-scale-down
+    component_id: gemini-adapter
+    title: Drop the batch to 1 trial at a time
+    description: One Pi process; the batch takes about four times longer.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: worker.scale, params: {component_id: gemini-adapter, replicas: 1}}
+  - id: calls-purge
+    component_id: gemini-calls
+    title: Clear the Gemini call queue
+    description: Drops every pending and failed Gemini call; every running trial ends as an error.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: gemini-calls}}
+  - id: calls-redrive
+    component_id: gemini-calls
+    title: Retry the failed calls
+    description: Sends every failed Gemini call again, with attempts reset to 0.
+    target_kinds: [queue]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: store.redrive, params: {component_id: gemini-calls}}
+  - id: google-key-rotate
+    component_id: google-ai
+    title: Rotate the Gemini key again
+    description: Issues another new key; the current one keeps working for 30 minutes.
+    target_kinds: [external_api]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: api.rotate_key, params: {component_id: google-ai, grace_min: 30}}

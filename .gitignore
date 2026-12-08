@@ -1,0 +1,28 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# private coaching notes and course material (per CLAUDE.md)
+notes/
+week1_brief.txt
+gym_curriculum.txt
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# node / typescript
+node_modules/
+dist/
+*.tsbuildinfo
+
+# os / editors
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Pi working folder mounted into the container
+sandbox/

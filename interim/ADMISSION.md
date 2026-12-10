@@ -310,3 +310,8 @@ and the rev 0.2 query text, and points to the live tile view for rev 0.3. The di
 ev-dash-hourly) is unchanged, and sealed.yaml is unchanged (empty git diff). Saved
 sha256:760498f01f12bc8bf4a3d2c8461952dc39c92c476292828bdc7ac354c28e4f05; check job dd08e021-8a29-43da-9e25-e2319376f132.
 - Result: `passed`, `admitted: true` (report 01a25fd4-83e7-7752-8cd0-3e5642f6a54d, finished 12:01:32 UTC).
+
+## Submitted: attempt 2 of 2 (2026-12-10 12:02:26 UTC = 15:02 UTC+3, not late)
+Submission id 5c8203e7-b1e0-4604-8c78-f98a7d9dbdee. Snapshot hashes: cache-savings-mirage sha256:760498f0... (admitted),
+step-down-thinks-high sha256:d7a2a3f8... (admitted), switch-kills-session sha256:bea2a068... (admitted),
+shared-quota-429 sha256:a3dae16c... (not admitted). World sha256:d9a0fb09.... No submissions left. Grade pending.

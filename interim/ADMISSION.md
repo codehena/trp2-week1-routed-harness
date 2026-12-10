@@ -302,3 +302,11 @@ Saved sha256:a3dae16c6657f8e33988cd34616de541ef496cb2492085331764a1dedfc97013. C
   rate within the limit. The `window_min` hint is the engine's generic advice text. This check takes no such param.
   The check's exact formula is not known (not in the skill's docs).
 - Decision (user, 2026-12-09 ~19:40 UTC): shared-quota-429 stays NOT admitted (1.0.3 saved, failed). Interim counts 3 admitted.
+
+## cache-savings-mirage 1.0.2: tile definition evidence (2026-12-10 ~11:58 UTC)
+Attempt-1 grader point not yet addressed: "the dashboard contents and query details are not provided". Public half only:
+new static evidence `ev-tile-spec` ("Spend tile definition (dashboards repo)") lists the dashboard's tiles, the refresh,
+and the rev 0.2 query text, and points to the live tile view for rev 0.3. The diagnostic evidence (ev-tile-query,
+ev-dash-hourly) is unchanged, and sealed.yaml is unchanged (empty git diff). Saved
+sha256:760498f01f12bc8bf4a3d2c8461952dc39c92c476292828bdc7ac354c28e4f05; check job dd08e021-8a29-43da-9e25-e2319376f132.
+- Result: `passed`, `admitted: true` (report 01a25fd4-83e7-7752-8cd0-3e5642f6a54d, finished 12:01:32 UTC).

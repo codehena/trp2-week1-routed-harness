@@ -38,5 +38,5 @@ Run 2026-12-08, Pi 1.8.0 (`trp2-pi:1.8.0`), free tiers (Gemini API, Groq). Cost 
 | r6 | Flash-Lite -> `opencode/deepseek-v4.1-flash-free` after reply 3 | yes | req 4 **429** as r5. Thinking level also changed **medium -> high** at the switch without being asked |
 
 - OpenCode's free models are not usable from Pi with an API key: zero successful calls.
-- r5 was started with `--thinking medium` and sent `reasoning_effort:"high"`; r6 sent `"high"` after the switch.
+- r5 was started with `--thinking medium` (scripts/exp1.sh:25), yet `pi.getThinkingLevel()` already read "high" at session start, and the request sent `reasoning_effort:"high"`; r6 read "high" right after the switch. The change is in Pi's own level (notes/OWNERSHIP.md O6); why is not verified.
   Pi appears to remap the level per model. Cause NOT verified (Pi source not read).

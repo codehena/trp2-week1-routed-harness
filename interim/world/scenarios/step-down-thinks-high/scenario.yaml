@@ -8,8 +8,8 @@
 # at 10:30 (t=37_800_000); Groq posts a latency notice 10:00-10:20; Joseph edits the spend tile at
 # 11:40; Kofi writes at 12:30 (t=45_000_000); a follow-up at 13:10; the run ends at 14:00.
 id: step-down-thinks-high
-version: 1.0.0
-world: {id: copperline-routing, version: 1.0.0}
+version: 1.0.3
+world: {id: software/copperline-routing, version: 1.0.0}
 title: Cheap calls, expensive thinking
 clock_origin: "2026-12-07T00:00:00Z"
 brief:
@@ -178,8 +178,8 @@ evidence:
         lines:
           - "call 18  gemini-4-hydrogen       medium  stay       edits in ledger/ (floor 1)"
           - "call 19  openai/gpt-oss-120b     medium  step-down  tests passing for 5 calls; stay $0.012, switch $0.004"
-          - "call 20  openai/gpt-oss-120b     medium  stay       reading files"
-          - "call 21  openai/gpt-oss-120b     medium  stay       reading files"
+          - "call 20  openai/gpt-oss-120b     medium  stay       reading files   17.6 s   2 410 reasoning tokens"
+          - "call 21  openai/gpt-oss-120b     medium  stay       reading files   18.3 s   2 530 reasoning tokens"
         note: "Session s-2be8, 12:00. Effort is what the plugin asked for."
   - id: ev-receipt
     component_id: route-plugin
@@ -255,6 +255,20 @@ evidence:
     title: POLICY.md
     available_from: {t_virtual_ms: 0}
     generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-policy}}
+  - id: ev-kb-provider-notes
+    component_id: platform-kb
+    kind: log
+    title: "Provider notes (agent-tooling wiki)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Pi extensions: an effort set with pi.setThinkingLevel applies from the next LLM call; each provider adapter writes it into its own request field."
+          - "Our test, 2026-12-08, Pi 1.8.0: an effort change medium -> high on gemini-3.1-flash-lite went out at the next request as thinkingLevel HIGH."
+          - "Our test, 2026-12-08, Pi 1.8.0: a session started with --thinking medium sent reasoning_effort: high to an OpenAI-compatible provider. Nobody asked for high."
+          - "Last week's baseline: a similar refund task used about 15 000 reasoning tokens on openai/gpt-oss-120b, about 3 s a reply."
+        note: As the team recorded them.
 
 actions:
   - id: groq-reader-v3

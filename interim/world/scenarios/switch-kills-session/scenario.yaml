@@ -4,11 +4,11 @@
 # call. Mechanism and sources: interim/SOURCES.md, M1.
 #
 # Virtual t=0 is 00:00. A new Pi image ships at 09:40 (t=34_800_000); a Gemini 503 incident runs
-# 10:50-11:15; FinOps edits a dashboard tile at 11:55; the solver is paged at 12:30 (t=45_000_000);
+# 10:50-11:15 (one death falls inside it, the first one before it); FinOps edits a dashboard tile at 11:55; the solver is paged at 12:30 (t=45_000_000);
 # a follow-up arrives at 13:10; the run ends at 14:00 (t=50_400_000).
 id: switch-kills-session
-version: 1.0.0
-world: {id: copperline-routing, version: 1.0.0}
+version: 1.0.1
+world: {id: software/copperline-routing, version: 1.0.0}
 title: Sessions die after the upgrade
 clock_origin: "2026-12-07T00:00:00Z"
 brief:
@@ -67,7 +67,7 @@ personas:
       responsibilities: [the settlement service, code review for the payments team]
       saw:
         - {at: "10:05", what: "My first long session died with an error after three tries; I thought it was a blip."}
-        - {at: "11:40", what: "A second one died the same way."}
+        - {at: "11:05", what: "A second one died the same way, while Google's status page showed its 503 incident."}
         - {at: "12:25", what: "Three of my Pi sessions died this morning, each one a few calls after /route said it was moving me to the stronger model. Pi gave up with an error after three tries.", about: [sessions, died]}
       knows:
         - Google had an outage this morning, I saw it in #incidents.
@@ -118,11 +118,13 @@ personas:
     role: finops-analyst
     display_name: Joseph · FinOps
     tone: Calm, numbers first.
-    knowledge_scope: [f-301]
+    knowledge_scope: [f-301, f-302]
     facts:
       - {id: f-301, text: "Google's status page had elevated 503s on gemini-4-hydrogen from 10:50 to 11:15. It says resolved."}
+      - {id: f-302, text: "None of our provider keys hit their spending limit today, and Google's limits are per project, so a new key would not change any quota."}
     disclosure:
       - {fact_id: f-301, when_asked_about: [outage, status, incident, "503", google]}
+      - {fact_id: f-302, when_asked_about: [key, keys, limit, quota, rotate, spending]}
     fallback_reply: "I look after the accounts, keys and invoices, not the code."
     suggested_questions:
       - {text: "Was Google down this morning?", about: [outage]}
@@ -173,9 +175,9 @@ evidence:
           - "call 31  gemini-3.1-flash-lite  medium  stay      tests failing (2 in a row)"
           - "call 32  gemini-3.1-flash-lite  medium  stay      tests failing (2 in a row)"
           - "call 33  gemini-4-hydrogen      medium  step-up   tests failing (3 in a row); stay $0.004, switch $0.031, step-up rule overrides"
-          - "call 33  attempt 1/3 failed"
-          - "call 33  attempt 2/3 failed"
-          - "call 33  attempt 3/3 failed; session ended"
+          - "call 33  attempt 1/3 failed  400 INVALID_ARGUMENT"
+          - "call 33  attempt 2/3 failed  400 INVALID_ARGUMENT"
+          - "call 33  attempt 3/3 failed  400 INVALID_ARGUMENT; session ended"
         note: Session s-7f2a, 10:05. One line per decision record.
   - id: ev-records
     component_id: decision-records
@@ -249,6 +251,21 @@ evidence:
     title: POLICY.md
     available_from: {t_virtual_ms: 0}
     generator: {name: kb.doc, params: {component_id: platform-kb, doc_id: kb-policy}}
+  - id: ev-kb-provider-notes
+    component_id: platform-kb
+    kind: log
+    title: "Provider notes (agent-tooling wiki)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "Google AI, Thought signatures (https://aistudio.google.com/docs/thought-signatures, read 2026-12-08): when a session switches models, resend the previous model's thought blocks."
+          - "Google AI, Rate limits (https://aistudio.google.com/docs/rate-limits, read 2026-12-08): limits apply per project, not per API key."
+          - "Pi extensions: a model set with pi.setModel applies from the next LLM call."
+          - "Our test, 2026-12-08, Pi 1.8.0: switched gemini-3.1-flash-lite -> gemini-4-hydrogen after reply 3; request 4 went out as gemini-4-hydrogen and Google answered 400 INVALID_ARGUMENT: 'Function call is missing a thought_signature in functionCall parts.'"
+          - "Our test, 2026-12-08: free-tier 503 'high demand' retries showed up as zero-token replies."
+        note: Links and read dates as the team recorded them.
 
 actions:
   - id: adapter-rollback

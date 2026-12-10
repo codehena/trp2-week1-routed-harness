@@ -8,8 +8,8 @@
 # four concurrent trials at 10:00 (t=36_000_000); FinOps rotates the Gemini key at 10:40; the error
 # alert pages at 11:30 (t=41_400_000); a follow-up arrives at 12:10; the run ends at 13:00.
 id: shared-quota-429
-version: 1.0.0
-world: {id: copperline-routing, version: 1.0.0}
+version: 1.0.3
+world: {id: software/copperline-routing, version: 1.0.0}
 title: Four trials, one quota
 clock_origin: "2026-12-07T00:00:00Z"
 brief:
@@ -33,7 +33,7 @@ split: dev
 licence: proprietary
 
 beats:
-  - {id: b-quota, at: {t_virtual_ms: 0}, effect: {type: api.rate_limit, params: {component_id: google-ai, per_min: 40, penalty_min: 1}}}
+  - {id: b-quota, at: {t_virtual_ms: 0}, effect: {type: api.rate_limit, params: {component_id: google-ai, per_min: 200, penalty_min: 1}}}
   - {id: b-batch-scale, at: {t_virtual_ms: 36000000}, effect: {type: worker.scale, params: {component_id: gemini-adapter, replicas: 4}}}
   - {id: b-batch-load, at: {t_virtual_ms: 36000000}, effect: {type: store.enqueue, params: {component_id: gemini-calls, count: 2400, attrs: {source: harbor}}}}
   - {id: b-key, at: {t_virtual_ms: 38400000}, effect: {type: api.rotate_key, params: {component_id: google-ai, grace_min: 60}}}

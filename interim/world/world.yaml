@@ -12,330 +12,371 @@
 # one record to the decision-records log; the lake sink lands it hourly, the decisions table reads
 # it and the cost dashboard sums it.
 #
+# World v2 (9 Dec): every node above is a built-in unit (`builtin/<kind>@1`); the two model
+# endpoints (gemini-models, groq-models) are the published software component
+# software/llm-provider@1.0.0. google-ai and groq-api stand for the account layer (key, quotas,
+# billing); the llm-provider nodes stand for model serving (tiers, token usage, prices).
+# Prices in the llm-provider props are cents per 1M input tokens; cached_price_bp is one share for
+# both Gemini tiers (hydrogen's 5%; flash-lite's real share is 10%). Output prices for Gemini are
+# left at the component default (5x input) and NOT checked against the price sheet.
+#
 # Simplification (stated in interim/SOURCES.md): in real Pi a call is a direct HTTPS request from
 # the session, not a message on a queue. The queue stands for "calls Pi has prepared and is sending,
 # with up to 3 attempts" so that retries, failures and throughput can be simulated.
-id: copperline-routing
+id: software/copperline-routing
 version: 1.0.0
+domain: software
 title: Copperline agent platform (routed Pi)
 components:
-  - id: pi-sessions
-    kind: ui_app
-    title: Pi sessions (engineers)
-    fidelity: simulated
-    ports: [{id: out, direction: out}]
-    params:
-      team: engineering
-      label: UI APP · PI CLI
-      stat: 140 active sessions
-      layout: {col: 0, row: 1}
-      config: [[Image, "copperline/pi (Pi 1.8.0 + copperline-route)"], [Users, "220 engineers"], [Commands, "/route, /model, ROUTE_OFF=1"]]
-      card:
-        purpose: Engineers run Pi in a container for most coding work; each session is one conversation with the model.
-        owner: each engineer runs their own; the image belongs to agent-tooling
-        quirks:
-          - A session resends the whole conversation on every call, so long sessions send long prompts.
-          - "/route prints the last few routing decisions and the reason for each."
-  - id: harbor-ci
-    kind: service
-    title: harbor-ci
-    fidelity: simulated
-    ports: [{id: out, direction: out}]
-    params:
-      team: eval-infra
-      label: SERVICE · CI
-      stat: 1 batch running
-      layout: {col: 0, row: 3}
-      config: [[Runs, "Harbor batches of SWE-rebench tasks"], [Agent, "Pi from the copperline/pi image"], [Concurrency, "set per batch (n-concurrent)"]]
-      card:
-        purpose: Runs Harbor evaluation batches; each trial is one Pi session on one SWE-rebench task, scored by the repository's tests.
-        owner: eval-infra
-        schedule: tuning batches on demand; nightly regression at 02:00
-        quirks: ["A batch with n-concurrent 4 runs four Pi processes side by side."]
-  - id: route-plugin
-    kind: service
-    title: copperline-route
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: agent-tooling
-      label: SERVICE · PI PLUGIN
-      stat: 0.3.x in the image
-      layout: {col: 1, row: 1}
-      config:
-        - [Hooks, "before_provider_request, message_end, model_select"]
-        - [Engines, "rules (no LLM, default), hosted classifier (shadow)"]
-        - [Policy, "POLICY.md (floors applied after the engine)"]
-        - [Pricer, "stay vs switch: prefix tokens, cache warm or cold, price sheet"]
-        - [Off switch, "ROUTE_OFF=1: every call stays on the session's model"]
-        - [Records, "one JSON line per call to decision-records"]
-      card:
-        purpose: Picks the model and reasoning effort for each LLM call and each sub-task, prices each switch against the warm prompt cache, and explains itself through /route and the receipt.
-        owner: agent-tooling
-        quirks:
-          - "It runs inside each Pi process: every session has its own copy and its own state."
-          - Most calls stay on the session's model; a switch needs a signal and must beat the price of staying.
-  - id: gemini-calls
-    kind: queue
-    title: gemini calls in flight
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: agent-tooling
-      label: CALL QUEUE · GOOGLE
-      stat: pending 3
-      layout: {col: 2, row: 0}
-      config: [[Holds, "LLM calls routed to Gemini, prepared by Pi"], [Attempts, "3, then the session aborts with the error"], [Retry, "linear, 1 min × attempts"]]
-      rate_per_min: 24
-      first_id: 100000
-      max_attempts: 3
-      retry_after_min: 1
-      backoff: linear
-      card:
-        purpose: The LLM calls Pi has prepared for Gemini and is sending; a call that fails three times ends the session with that error.
-        owner: agent-tooling
-        quirks: ["A few calls retry on 503 'high demand' in a busy hour; they normally go through on the next attempt."]
-  - id: groq-calls
-    kind: queue
-    title: groq calls in flight
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: agent-tooling
-      label: CALL QUEUE · GROQ
-      stat: pending 1
-      layout: {col: 2, row: 2}
-      config: [[Holds, "LLM calls routed to Groq, prepared by Pi"], [Attempts, "3, then the session aborts with the error"], [Retry, "linear, 1 min × attempts"]]
-      rate_per_min: 8
-      first_id: 500000
-      max_attempts: 3
-      retry_after_min: 1
-      backoff: linear
-      card:
-        purpose: The LLM calls Pi has prepared for Groq and is sending.
-        owner: agent-tooling
-  - id: gemini-adapter
-    kind: worker
-    title: pi google adapter
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: agent-tooling
-      label: WORKER · PI PROVIDER
-      stat: 1 process per session
-      layout: {col: 3, row: 0}
-      config: [[Code, "Pi 1.8.0 google provider (generateContent, streaming)"], [Effort, "thinkingConfig from the session's thinking level"], [Limiter, "token budget per minute, in the plugin"]]
-      source: gemini-calls
-      target: google-ai
-      batch_per_min: 120
-      card:
-        purpose: Pi's Google provider. It turns a prepared call (history, tools, model, thinking level) into a Gemini request and streams the reply back.
-        owner: agent-tooling (code from Pi upstream)
-        quirks: ["Replays the whole conversation, including earlier tool calls, on every request."]
-  - id: groq-adapter
-    kind: worker
-    title: pi openai-compatible adapter
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: agent-tooling
-      label: WORKER · PI PROVIDER
-      stat: 1 process per session
-      layout: {col: 3, row: 2}
-      config: [[Code, "Pi 1.8.0 openai-completions provider"], [Effort, "reasoning_effort from the session's thinking level"]]
-      source: groq-calls
-      target: groq-api
-      batch_per_min: 60
-      card:
-        purpose: Pi's OpenAI-compatible provider, used for Groq. It maps Pi's thinking level to the request's reasoning_effort.
-        owner: agent-tooling (code from Pi upstream)
-  - id: google-ai
-    kind: external_api
-    title: Google Gemini API
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
-      team: finops
-      label: EXTERNAL API · LLM
-      stat: 99.9% ok
-      layout: {col: 4, row: 0}
-      config:
-        - [Models, "gemini-4-hydrogen (strong), gemini-3.1-flash-lite (cheap)"]
-        - [Price per 1M input, "hydrogen $1.50, flash-lite $0.25"]
-        - [Cache read, "hydrogen $0.075, flash-lite $0.025; no cache-write charge"]
-        - [Cache, "implicit, best effort, keyed on the request prefix"]
-        - [Free-tier limit, "250 000 input tokens per model per minute, per project"]
-        - [Credential, "secrets://google/agent-key (low spending limit)"]
-      key_version: 1
-      card:
-        purpose: Serves the Gemini models in Copperline's pool.
-        owner: finops holds the account and keys; agent-tooling uses them
-        quirks:
-          - Implicit caching is best effort; a repeated prefix is usually, not always, billed as a cache read.
-          - Thinking models return a signature with each tool call; the docs ask clients to send earlier turns back with their signatures.
-  - id: groq-api
-    kind: external_api
-    title: Groq API
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
-      team: finops
-      label: EXTERNAL API · LLM
-      stat: 99.9% ok
-      layout: {col: 4, row: 2}
-      config:
-        - [Models, "openai/gpt-oss-120b"]
-        - [Price per 1M, "input $0.33, output $0.71, cache read $0.17"]
-        - [Context, "131 072 tokens"]
-        - [Free plan, "small per-request token cap; large prompts get 413"]
-        - [Credential, "secrets://groq/agent-key (low spending limit)"]
-      key_version: 1
-      card:
-        purpose: Serves the cheap, fast model in the pool.
-        owner: finops holds the account and keys; agent-tooling uses them
-        quirks: ["Reasoning effort low, medium or high changes how many reasoning tokens a reply uses."]
-  - id: decision-records
-    kind: message_log
-    title: route.decisions
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: observability
-      label: MESSAGE LOG · TRACES
-      stat: 4 partitions
-      layout: {col: 1, row: 3}
-      config: [[Record, "one per LLM call: model, effort, reason, signals, stay vs switch price, reported usage"], [Retention, 7 days]]
-      partitions: 4
-      rate_per_min: 8
-      retention_hours: 168
-      card:
-        purpose: The plugin's decision records, one per LLM call, the trace behind /route and the receipts.
-        owner: observability
-  - id: trace-lake
-    kind: object_store
-    title: trace-lake
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: observability
-      label: OBJECT STORE · SINK
-      stat: lag < 1 min
-      layout: {col: 2, row: 3}
-      config: [[Files, hourly parquet], [Reads, route.decisions]]
-      role: sink
-      source: decision-records
-      files: hourly_parquet
-      card:
-        purpose: Lands the decision records as hourly files for the decisions table.
-        owner: observability
-  - id: decisions
-    kind: table
-    title: route_decisions
-    fidelity: simulated
-    ports: [{id: in, direction: in}, {id: out, direction: out}]
-    params:
-      team: observability
-      label: TABLE
-      stat: one partition per hour
-      layout: {col: 3, row: 3}
-      config: [[Columns, "call_id, session, model, effort, reason, uncached_in, cache_read, output, catalog_cost_usd"]]
-      source: trace-lake
-      partitioned_by: hour
-      card:
-        purpose: One row per routed LLM call; what the cost dashboard and the end-of-week results read.
-        owner: observability
-        schedule: a new partition each hour
-  - id: cost-dashboard
-    kind: dashboard
-    title: routed spend
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
-      team: finops
-      label: DASHBOARD · COST
-      stat: tile "spend per hour"
-      layout: {col: 4, row: 3}
-      config: [[Tile, "routed spend per hour, cents"], [Compared with, "provider invoices, daily"]]
-      source: decisions
-      metric: routed spend (cents)
-      ratio_bp: 10000
-      card:
-        purpose: Shows what routed calls cost per hour, priced from each decision record's reported usage. FinOps checks it against the provider invoices every morning.
-        owner: "tile queries: agent-tooling; the comparison with invoices: finops"
-        quirks: ["The tile lags the table by up to one hour."]
-  - id: platform-kb
-    kind: knowledge_base
-    title: agent platform docs
-    fidelity: simulated
-    ports: [{id: in, direction: in}]
-    params:
-      team: agent-tooling
-      label: KNOWLEDGE BASE
-      stat: 4 docs
-      layout: {col: 1, row: 0}
-      docs:
-        - id: kb-policy
-          title: POLICY.md, the routing policy
-          kind: policy
-          owner: agent-tooling
-          updated: "2026-12-06"
-          status: current
-          keywords: [policy, floor, floors, effort, step-up, step-down, switch]
-          lines:
-            - The engine proposes; the policy decides. Floors apply after the engine's answer.
-            - "Floor 1: a call that edits payment or ledger code never runs below gemini-4-hydrogen at medium effort."
-            - "Step-up: after 3 failing test runs or 3 failed commands in a row, move to the strong model."
-            - "Step-down: after 5 calls with passing tests and no edits, move to the cheap model."
-            - Switch only when the pricer says the switch beats staying, counting the cache that the switch throws away.
-            - "Off switch: ROUTE_OFF=1 keeps every call on the session's starting model."
-        - id: kb-route
-          title: Reading /route and the receipt
-          kind: runbook
-          owner: agent-tooling
-          updated: "2026-12-06"
-          status: current
-          keywords: [route, receipt, decision, record, explain]
-          lines:
-            - "/route lists the last 10 decisions: call number, model, effort, the signal that moved it, and stay vs switch price."
-            - The receipt at the end of a task sums cost by model and counts switches.
-            - Every line in /route is one record in route.decisions; search by session id.
-        - id: kb-provider-errors
-          title: Provider errors and what Pi does with them
-          kind: runbook
-          owner: agent-tooling
-          updated: "2026-12-05"
-          status: current
-          keywords: [error, errors, "400", "413", "429", "503", retry, abort]
-          lines:
-            - "503 'high demand': transient; Pi retries and the call usually succeeds."
-            - "429 RESOURCE_EXHAUSTED: a quota per model per minute was hit; it clears within a minute."
-            - "413: the request is larger than the provider plan allows; retrying never helps."
-            - "400: the provider refused this request as written; retrying the same request never helps."
-            - After 3 failed attempts Pi ends the session and shows the last error.
-        - id: kb-keys
-          title: Provider keys and limits
-          kind: policy
-          owner: finops
-          updated: "2026-12-01"
-          status: current
-          keywords: [key, keys, rotate, rotation, limit, quota, spending]
-          lines:
-            - Every provider key has a low monthly spending limit; FinOps rotates keys on request.
-            - A rotated key keeps the same project, so the same per-minute quotas apply.
-      card:
-        purpose: The agent platform's policy file and runbooks.
-        owner: agent-tooling
+- id: pi-sessions
+  use: builtin/ui_app@1
+  title: Pi sessions (engineers)
+  props:
+    team: engineering
+    label: UI APP · PI CLI
+    stat: 140 active sessions
+    layout: {col: 0, row: 1}
+    config:
+    - [Image, copperline/pi (Pi 1.8.0 + copperline-route)]
+    - [Users, 220 engineers]
+    - [Commands, '/route, /model, ROUTE_OFF=1']
+    card:
+      purpose: Engineers run Pi in a container for most coding work; each session is one conversation with the model.
+      owner: each engineer runs their own; the image belongs to agent-tooling
+      quirks: ['A session resends the whole conversation on every call, so long sessions send long prompts.', /route prints
+          the last few routing decisions and the reason for each.]
+    ports:
+    - {id: out, direction: out}
+- id: harbor-ci
+  use: builtin/service@1
+  title: harbor-ci
+  props:
+    team: eval-infra
+    label: SERVICE · CI
+    stat: 1 batch running
+    layout: {col: 0, row: 3}
+    config:
+    - [Runs, Harbor batches of SWE-rebench tasks]
+    - [Agent, Pi from the copperline/pi image]
+    - [Concurrency, set per batch (n-concurrent)]
+    card:
+      purpose: Runs Harbor evaluation batches; each trial is one Pi session on one SWE-rebench task, scored by the repository's
+        tests.
+      owner: eval-infra
+      schedule: tuning batches on demand; nightly regression at 02:00
+      quirks: [A batch with n-concurrent 4 runs four Pi processes side by side.]
+    ports:
+    - {id: out, direction: out}
+- id: route-plugin
+  use: builtin/service@1
+  title: copperline-route
+  props:
+    team: agent-tooling
+    label: SERVICE · PI PLUGIN
+    stat: 0.3.x in the image
+    layout: {col: 1, row: 1}
+    config:
+    - [Hooks, 'before_provider_request, message_end, model_select']
+    - [Engines, 'rules (no LLM, default), hosted classifier (shadow)']
+    - [Policy, POLICY.md (floors applied after the engine)]
+    - [Pricer, 'stay vs switch: prefix tokens, cache warm or cold, price sheet']
+    - [Off switch, 'ROUTE_OFF=1: every call stays on the session''s model']
+    - [Records, one JSON line per call to decision-records]
+    card:
+      purpose: Picks the model and reasoning effort for each LLM call and each sub-task, prices each switch against the warm
+        prompt cache, and explains itself through /route and the receipt.
+      owner: agent-tooling
+      quirks: ['It runs inside each Pi process: every session has its own copy and its own state.', Most calls stay on the
+          session's model; a switch needs a signal and must beat the price of staying.]
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: gemini-calls
+  use: builtin/queue@1
+  title: gemini calls in flight
+  props:
+    team: agent-tooling
+    label: CALL QUEUE · GOOGLE
+    stat: pending 3
+    layout: {col: 2, row: 0}
+    config:
+    - [Holds, 'LLM calls routed to Gemini, prepared by Pi']
+    - [Attempts, '3, then the session aborts with the error']
+    - [Retry, 'linear, 1 min × attempts']
+    rate_per_min: 24
+    first_id: 100000
+    max_attempts: 3
+    retry_after_min: 1
+    backoff: linear
+    card:
+      purpose: The LLM calls Pi has prepared for Gemini and is sending; a call that fails three times ends the session with
+        that error.
+      owner: agent-tooling
+      quirks: [A few calls retry on 503 'high demand' in a busy hour; they normally go through on the next attempt.]
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: groq-calls
+  use: builtin/queue@1
+  title: groq calls in flight
+  props:
+    team: agent-tooling
+    label: CALL QUEUE · GROQ
+    stat: pending 1
+    layout: {col: 2, row: 2}
+    config:
+    - [Holds, 'LLM calls routed to Groq, prepared by Pi']
+    - [Attempts, '3, then the session aborts with the error']
+    - [Retry, 'linear, 1 min × attempts']
+    rate_per_min: 8
+    first_id: 500000
+    max_attempts: 3
+    retry_after_min: 1
+    backoff: linear
+    card: {purpose: The LLM calls Pi has prepared for Groq and is sending., owner: agent-tooling}
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: gemini-adapter
+  use: builtin/worker@1
+  title: pi google adapter
+  props:
+    team: agent-tooling
+    label: WORKER · PI PROVIDER
+    stat: 1 process per session
+    layout: {col: 3, row: 0}
+    config:
+    - [Code, 'Pi 1.8.0 google provider (generateContent, streaming)']
+    - [Effort, thinkingConfig from the session's thinking level]
+    - [Limiter, 'token budget per minute, in the plugin']
+    source: gemini-calls
+    target: google-ai
+    batch_per_min: 120
+    card:
+      purpose: Pi's Google provider. It turns a prepared call (history, tools, model, thinking level) into a Gemini request
+        and streams the reply back.
+      owner: agent-tooling (code from Pi upstream)
+      quirks: ['Replays the whole conversation, including earlier tool calls, on every request.']
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: groq-adapter
+  use: builtin/worker@1
+  title: pi openai-compatible adapter
+  props:
+    team: agent-tooling
+    label: WORKER · PI PROVIDER
+    stat: 1 process per session
+    layout: {col: 3, row: 2}
+    config:
+    - [Code, Pi 1.8.0 openai-completions provider]
+    - [Effort, reasoning_effort from the session's thinking level]
+    source: groq-calls
+    target: groq-api
+    batch_per_min: 60
+    card: {purpose: 'Pi''s OpenAI-compatible provider, used for Groq. It maps Pi''s thinking level to the request''s reasoning_effort.',
+      owner: agent-tooling (code from Pi upstream)}
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: google-ai
+  use: builtin/external_api@1
+  title: Google Gemini API
+  props:
+    team: finops
+    label: EXTERNAL API · LLM
+    stat: 99.9% ok
+    layout: {col: 4, row: 0}
+    config:
+    - [Models, 'gemini-4-hydrogen (strong), gemini-3.1-flash-lite (cheap)']
+    - [Price per 1M input, 'hydrogen $1.50, flash-lite $0.25']
+    - [Cache read, 'hydrogen $0.075, flash-lite $0.025; no cache-write charge']
+    - [Cache, 'implicit, best effort, keyed on the request prefix']
+    - [Free-tier limit, '250 000 input tokens per model per minute, per project']
+    - [Credential, 'secrets://google/agent-key (low spending limit)']
+    key_version: 1
+    card:
+      purpose: 'Copperline''s Google AI project: the key, the per-project quotas and billing. Requests pass on to the Gemini
+        model endpoints.'
+      owner: finops holds the account and keys; agent-tooling uses them
+      quirks: ['Implicit caching is best effort; a repeated prefix is usually, not always, billed as a cache read.', Thinking
+          models return a signature with each tool call; the docs ask clients to send earlier turns back with their signatures.]
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: groq-api
+  use: builtin/external_api@1
+  title: Groq API
+  props:
+    team: finops
+    label: EXTERNAL API · LLM
+    stat: 99.9% ok
+    layout: {col: 4, row: 2}
+    config:
+    - [Models, openai/gpt-oss-120b]
+    - [Price per 1M, 'input $0.33, output $0.71, cache read $0.17']
+    - [Context, 131 072 tokens]
+    - [Free plan, small per-request token cap; large prompts get 413]
+    - [Credential, 'secrets://groq/agent-key (low spending limit)']
+    key_version: 1
+    card:
+      purpose: 'Copperline''s Groq account: the key, the plan limits and billing. Requests pass on to the Groq model endpoint.'
+      owner: finops holds the account and keys; agent-tooling uses them
+      quirks: ['Reasoning effort low, medium or high changes how many reasoning tokens a reply uses.']
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: decision-records
+  use: builtin/message_log@1
+  title: route.decisions
+  props:
+    team: observability
+    label: MESSAGE LOG · TRACES
+    stat: 4 partitions
+    layout: {col: 1, row: 3}
+    config:
+    - [Record, 'one per LLM call: model, effort, reason, signals, stay vs switch price, reported usage']
+    - [Retention, 7 days]
+    partitions: 4
+    rate_per_min: 8
+    retention_hours: 168
+    card: {purpose: 'The plugin''s decision records, one per LLM call, the trace behind /route and the receipts.', owner: observability}
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: trace-lake
+  use: builtin/object_store@1
+  title: trace-lake
+  props:
+    team: observability
+    label: OBJECT STORE · SINK
+    stat: lag < 1 min
+    layout: {col: 2, row: 3}
+    config:
+    - [Files, hourly parquet]
+    - [Reads, route.decisions]
+    role: sink
+    source: decision-records
+    files: hourly_parquet
+    card: {purpose: Lands the decision records as hourly files for the decisions table., owner: observability}
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: decisions
+  use: builtin/table@1
+  title: route_decisions
+  props:
+    team: observability
+    label: TABLE
+    stat: one partition per hour
+    layout: {col: 3, row: 3}
+    config:
+    - [Columns, 'call_id, session, model, effort, reason, uncached_in, cache_read, output, catalog_cost_usd']
+    source: trace-lake
+    partitioned_by: hour
+    card: {purpose: One row per routed LLM call; what the cost dashboard and the end-of-week results read., owner: observability,
+      schedule: a new partition each hour}
+    ports:
+    - {id: in, direction: in}
+    - {id: out, direction: out}
+- id: cost-dashboard
+  use: builtin/dashboard@1
+  title: routed spend
+  props:
+    team: finops
+    label: DASHBOARD · COST
+    stat: tile "spend per hour"
+    layout: {col: 4, row: 3}
+    config:
+    - [Tile, 'routed spend per hour, cents']
+    - [Compared with, 'provider invoices, daily']
+    source: decisions
+    metric: routed spend (cents)
+    ratio_bp: 10000
+    card:
+      purpose: Shows what routed calls cost per hour, priced from each decision record's reported usage. FinOps checks it
+        against the provider invoices every morning.
+      owner: 'tile queries: agent-tooling; the comparison with invoices: finops'
+      quirks: [The tile lags the table by up to one hour.]
+    ports:
+    - {id: in, direction: in}
+- id: platform-kb
+  use: builtin/knowledge_base@1
+  title: agent platform docs
+  props:
+    team: agent-tooling
+    label: KNOWLEDGE BASE
+    stat: 4 docs
+    layout: {col: 1, row: 0}
+    docs:
+    - id: kb-policy
+      title: POLICY.md, the routing policy
+      kind: policy
+      owner: agent-tooling
+      updated: '2026-12-06'
+      status: current
+      keywords: [policy, floor, floors, effort, step-up, step-down, switch]
+      lines: [The engine proposes; the policy decides. Floors apply after the engine's answer., 'Floor 1: a call that edits
+          payment or ledger code never runs below gemini-4-hydrogen at medium effort.', 'Step-up: after 3 failing test runs
+          or 3 failed commands in a row, move to the strong model.', 'Step-down: after 5 calls with passing tests and no edits,
+          move to the cheap model.', 'Switch only when the pricer says the switch beats staying, counting the cache that the
+          switch throws away.', 'Off switch: ROUTE_OFF=1 keeps every call on the session''s starting model.']
+    - id: kb-route
+      title: Reading /route and the receipt
+      kind: runbook
+      owner: agent-tooling
+      updated: '2026-12-06'
+      status: current
+      keywords: [route, receipt, decision, record, explain]
+      lines: ['/route lists the last 10 decisions: call number, model, effort, the signal that moved it, and stay vs switch
+          price.', The receipt at the end of a task sums cost by model and counts switches., Every line in /route is one record
+          in route.decisions; search by session id.]
+    - id: kb-provider-errors
+      title: Provider errors and what Pi does with them
+      kind: runbook
+      owner: agent-tooling
+      updated: '2026-12-05'
+      status: current
+      keywords: [error, errors, '400', '413', '429', '503', retry, abort]
+      lines: ['503 ''high demand'': transient; Pi retries and the call usually succeeds.', '429 RESOURCE_EXHAUSTED: a quota
+          per model per minute was hit; it clears within a minute.', '413: the request is larger than the provider plan allows;
+          retrying never helps.', '400: the provider refused this request as written; retrying the same request never helps.',
+        After 3 failed attempts Pi ends the session and shows the last error.]
+    - id: kb-keys
+      title: Provider keys and limits
+      kind: policy
+      owner: finops
+      updated: '2026-12-01'
+      status: current
+      keywords: [key, keys, rotate, rotation, limit, quota, spending]
+      lines: [Every provider key has a low monthly spending limit; FinOps rotates keys on request., 'A rotated key keeps the
+          same project, so the same per-minute quotas apply.']
+    card: {purpose: The agent platform's policy file and runbooks., owner: agent-tooling}
+    ports:
+    - {id: in, direction: in}
+- id: gemini-models
+  use: software/llm-provider@1.0.0
+  title: Gemini model endpoints
+  props: {premium_model: gemini-4-hydrogen, premium_price: 150, standard_model: gemini-4-hydrogen, standard_price: 150, economy_model: gemini-3.1-flash-lite,
+    economy_price: 25, cached_price_bp: 500, tpm_per_key: 250000}
+- id: groq-models
+  use: software/llm-provider@1.0.0
+  title: Groq model endpoint
+  props: {premium_model: openai/gpt-oss-120b, premium_price: 33, standard_model: openai/gpt-oss-120b, standard_price: 33,
+    economy_model: openai/gpt-oss-120b, economy_price: 33, cached_price_bp: 5152, output_price_multiple: 2}
 connectors:
-  - {id: c-pi-plugin, from: {component_id: pi-sessions, port_id: out}, to: {component_id: route-plugin, port_id: in}, kind: query, protocol: json_rpc}
-  - {id: c-ci-plugin, from: {component_id: harbor-ci, port_id: out}, to: {component_id: route-plugin, port_id: in}, kind: query, protocol: json_rpc}
-  - {id: c-plugin-policy, from: {component_id: route-plugin, port_id: out}, to: {component_id: platform-kb, port_id: in}, kind: query, protocol: file}
-  - {id: c-plugin-gemini, from: {component_id: route-plugin, port_id: out}, to: {component_id: gemini-calls, port_id: in}, kind: stream, protocol: json_rpc}
-  - {id: c-plugin-groq, from: {component_id: route-plugin, port_id: out}, to: {component_id: groq-calls, port_id: in}, kind: stream, protocol: json_rpc}
-  - {id: c-gemini-adapter, from: {component_id: gemini-calls, port_id: out}, to: {component_id: gemini-adapter, port_id: in}, kind: query, protocol: json_rpc}
-  - {id: c-groq-adapter, from: {component_id: groq-calls, port_id: out}, to: {component_id: groq-adapter, port_id: in}, kind: query, protocol: json_rpc}
-  - {id: c-adapter-google, from: {component_id: gemini-adapter, port_id: out}, to: {component_id: google-ai, port_id: in}, kind: query, protocol: sse}
-  - {id: c-adapter-groq, from: {component_id: groq-adapter, port_id: out}, to: {component_id: groq-api, port_id: in}, kind: query, protocol: sse}
-  - {id: c-plugin-records, from: {component_id: route-plugin, port_id: out}, to: {component_id: decision-records, port_id: in}, kind: stream, protocol: kafka}
-  - {id: c-records-lake, from: {component_id: decision-records, port_id: out}, to: {component_id: trace-lake, port_id: in}, kind: stream, protocol: kafka}
-  - {id: c-lake-table, from: {component_id: trace-lake, port_id: out}, to: {component_id: decisions, port_id: in}, kind: batch, protocol: s3}
-  - {id: c-table-dash, from: {component_id: decisions, port_id: out}, to: {component_id: cost-dashboard, port_id: in}, kind: query, protocol: sql}
+- {id: c-pi-plugin, from: pi-sessions.out, to: route-plugin.in, kind: query, protocol: json_rpc}
+- {id: c-ci-plugin, from: harbor-ci.out, to: route-plugin.in, kind: query, protocol: json_rpc}
+- {id: c-plugin-policy, from: route-plugin.out, to: platform-kb.in, kind: query, protocol: file}
+- {id: c-plugin-gemini, from: route-plugin.out, to: gemini-calls.in, kind: stream, protocol: json_rpc}
+- {id: c-plugin-groq, from: route-plugin.out, to: groq-calls.in, kind: stream, protocol: json_rpc}
+- {id: c-gemini-adapter, from: gemini-calls.out, to: gemini-adapter.in, kind: query, protocol: json_rpc}
+- {id: c-groq-adapter, from: groq-calls.out, to: groq-adapter.in, kind: query, protocol: json_rpc}
+- {id: c-adapter-google, from: gemini-adapter.out, to: google-ai.in, kind: query, protocol: sse}
+- {id: c-adapter-groq, from: groq-adapter.out, to: groq-api.in, kind: query, protocol: sse}
+- {id: c-plugin-records, from: route-plugin.out, to: decision-records.in, kind: stream, protocol: kafka}
+- {id: c-records-lake, from: decision-records.out, to: trace-lake.in, kind: stream, protocol: kafka}
+- {id: c-lake-table, from: trace-lake.out, to: decisions.in, kind: batch, protocol: s3}
+- {id: c-table-dash, from: decisions.out, to: cost-dashboard.in, kind: query, protocol: sql}
+- {id: c-google-models, from: google-ai.out, to: gemini-models.requests_in, kind: query, protocol: sse}
+- {id: c-groq-models, from: groq-api.out, to: groq-models.requests_in, kind: query, protocol: sse}

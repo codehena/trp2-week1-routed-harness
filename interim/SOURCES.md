@@ -23,8 +23,9 @@ Experiment 1 runs: Pi 1.8.0 in a container, free-tier keys, n = 1 per row
   text.
 - **Provider doc** (Google AI Studio, *Thought signatures*, https://aistudio.google.com/docs/thought-signatures,
   read 2026-12-08, Interactions API page): it says to resend the previous model's thought blocks when switching
-  models in a session, and that "the backend manages compatibility". Pi 1.8.0 dropped them, and the backend did
-  not manage it: a 400. Logged as a surprise in `notes/OWNERSHIP.md` (O1). The generateContent version of the
+  models in a session, and that "the backend manages compatibility". Pi 1.8.0 appears to drop them (the request
+  shrank and the error names the missing signature; Pi's conversion code is not read, so NOT VERIFIED), and the
+  backend did not manage it: a 400. Logged as a surprise in `notes/OWNERSHIP.md` (O1). The generateContent version of the
   page has not been read.
 - **Pi extensions**: `pi.setModel` applies at the next LLM call (shown in r1, r2, r3 and r6). That is why
   the failure lands on the first call after the switch.
@@ -69,8 +70,10 @@ Experiment 1 runs: Pi 1.8.0 in a container, free-tier keys, n = 1 per row
 
 ## M4. The effort sent is not the effort set
 
-- **Own run, r5** (`r5-deepseekfree-baseline.jsonl`): Pi was started with `--thinking medium`, and the request
-  carried `reasoning_effort: "high"`.
+- **Own run, r5** (`r5-deepseekfree-baseline.jsonl`): Pi was started with `--thinking medium`
+  (`scripts/exp1.sh:25`), yet `pi.getThinkingLevel()` already read `"high"` at session start, and the request
+  carried `reasoning_effort: "high"`. So the change is in Pi's own thinking level, before the adapter builds the
+  request (found 2026-12-09, `notes/OWNERSHIP.md` O6).
 - **Own run, r6** (`r6-flashlite-to-deepseekfree.jsonl`): after a model switch the effort went from medium to high
   at the switch, though nobody asked for it.
 - **What we have not verified:** why. Both runs were against OpenCode's OpenAI-compatible endpoint, not Groq,
@@ -96,7 +99,8 @@ Experiment 1 runs: Pi 1.8.0 in a container, free-tier keys, n = 1 per row
 
 1. **Calls as messages on a queue.** Real Pi makes each LLM call as a direct HTTPS request from the session.
    The world models "calls in flight" as a queue with 3 attempts, so that retries, failures and
-   throughput can be simulated.
+   throughput can be simulated. In real r1, Pi did NOT retry the 400: it exited after one attempt
+   (notes/OWNERSHIP.md O1). The personas' "three tries" in switch-kills-session follow the world's model, not r1.
 2. **The plugin's own logic is not a simulated component.** `route-plugin` is static, because no catalogued
    mechanism with a driver can target it. So the plugin-caused faults sit where their effect lands: the
    per-process budget on the adapter (M3) and the pricing join on the dashboard (M2). The cards and

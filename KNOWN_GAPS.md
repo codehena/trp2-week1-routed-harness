@@ -29,15 +29,34 @@ Written the moment each gap is found. Newest last.
     engine check failed on the world id (`software/...` is not a slug; interim/ADMISSION.md attempt 1); fixed to
     `copperline-routing`. Whether the engine places a slug-only v1 world in the `software` domain is not yet
     confirmed. The world's `description` field was dropped because the bundled checker refuses it.
+   Update 2026-12-09: superseded. The world is now a v2 world `software/copperline-routing`, and the engine admitted
+   3 of 4 scenarios (interim/ADMISSION.md). The offline `check.py` cannot read v2 worlds.
 13. **The plugin-caused scenarios are not modelled on the plugin component.** No catalogued mechanism with a driver
     can target the static `route-plugin` service, so M2 sits on the cost dashboard and M3 on the Google adapter
     (interim/SOURCES.md, "Where the world simplifies").
 14. **Gemini prices in the world come from Pi 1.8.0's catalogue**, not yet checked against Google's price sheet.
     CLAUDE.md requires that check before the pricer is frozen.
+   Partly checked 2026-12-10 (aistudio.google.com/docs/pricing, read via a fetch tool): Gemini 4 Hydrogen $1.50 input,
+   $0.075 cached, $7.50 output per 1M, read verbatim, matching the world. Gemini 3.1 Flash-Lite $0.25 / $0.025 / $1.50
+   came only from a summarised part of the page: NOT VERIFIED. Implicit caching: no write charge (caching page).
 15. **Harbor concurrency is unverified.** The scenario "Four trials, one quota" assumes Harbor runs several Pi
     trials at once (`--n-concurrent`); neither the feature nor the flag name has been checked in Harbor's docs.
+   Update 2026-12-10: we will set concurrency to 1 explicitly (proposed name `n_concurrent_trials`, also unverified)
+   and prove with a test run that trials are sequential, before the held-out runs (PREDICTIONS.md s3).
 16. **The world's Groq is not our Groq.** The world gives Copperline a Groq plan that serves step-down calls; our own
     free Groq plan returns 413 on coding-agent prompts (gap 8). M4's cause is a hypothesis (interim/SOURCES.md M4).
 17. **No decided-vs-sent effort check exists yet.** The decision record must hold both the effort the plugin chose
     and the effort in the request Pi actually sent, per call, so a mismatch (gap 11) is visible in `traces/`.
     Not built. PREDICTIONS.md scenario 4's "it happened" test depends on it. Found: 2026-12-09, interim.
+18. **Scenario "Four trials, one quota" is not admitted.** Its fix check `callers_within_rate_limit` still fails
+    after the oracle's `limiter-shared` (1.0.2, and 1.0.3 with the quota raised to 200/min). The check takes only
+    `component_id`; its formula is not documented. Left out by the user's decision, 2026-12-09.
+19. **Pi's own thinking level read "high" at session start despite `--thinking medium`** (r5; notes/OWNERSHIP.md
+    O6). Cause not verified (Docker was off; Pi's source not read). Found: 2026-12-09.
+20. **A mid-session switch from a non-Gemini model into Gemini is untested.** Policy decided 2026-12-10: block every
+    mid-session switch into a Gemini model. One cheap Grok -> Flash-Lite run is planned before the held-out runs.
+21. **The admitted scenario switch-kills-session says Pi tries a failing call three times.** In real r1 Pi did not
+    retry the 400 (one attempt, then exit). The world's queue models 3 attempts (interim/SOURCES.md, "Where the
+    world simplifies" 1). Not changed: the scenario is admitted. Found: 2026-12-10 pre-flight audit.
+22. **Google's docs say a mid-session model switch is supported** ("The backend manages compatibility", Interactions
+    API page) while our r1 got a 400 on generateContent. The generateContent page has not been read.

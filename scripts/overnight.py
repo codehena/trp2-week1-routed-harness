@@ -29,7 +29,7 @@ HELD = [
     "sigma67__ytmusicapi-909_interface",
 ]
 TUNING = "BerriAI__litellm-14715"
-GIT_BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # not WSL bash
+GIT_BASH = r"C:\Program Files\Git\bin\bash.exe"  # Git wrapper sets PATH (usr\bin\bash.exe lacks coreutils -> exit 127); not WSL bash
 ENV_ERRORS = {"EnvironmentStartTimeoutError"}
 DAILY_429 = re.compile(r"free-models-per-day|per[- ]day|daily limit", re.I)
 RATE_429 = re.compile(r"\b429\b")
@@ -134,6 +134,9 @@ def main() -> None:
     pull_image("swerebench/sweb.eval.x86_64.berriai_1776_litellm-14715:latest")
     if not list((ROOT / "tuning" / "Best" / TUNING).glob("attempt-*/*/*/result.json")):
         s = run("Best", TUNING, base="tuning")
+        if s.get("trial") is None and s.get("wallMin", 0) < 1:
+            log("ABORT: tuning run died in under a minute with no trial; see harbor-stdout.log")
+            return
         if s.get("exception") in ENV_ERRORS:
             run("Best", TUNING, base="tuning")
 
@@ -142,6 +145,7 @@ def main() -> None:
     blocked_until: dt.datetime | None = None
     or_stopped = False
     env_retries: dict[tuple[str, str], int] = {}
+    fast_fails = 0
 
     while True:
         or_queue = [x for x in or_queue if not completed(*x)]
@@ -162,10 +166,17 @@ def main() -> None:
             continue
 
         s = run(*item)
-        if s.get("exception") in ENV_ERRORS:
+        if s.get("trial") is None and s.get("wallMin", 0) < 1:
+            fast_fails += 1
+            if fast_fails >= 3:
+                log(f"ABORT: 3 runs in a row died in under a minute with no trial (last exit {s.get('exit')}); see harbor-stdout.log")
+                return
+        else:
+            fast_fails = 0
+        if s.get("exception") in ENV_ERRORS or s.get("trial") is None:
             env_retries[item] = env_retries.get(item, 0) + 1
             if env_retries[item] >= 2:
-                log(f"GIVE UP {item}: environment did not start twice")
+                log(f"GIVE UP {item}: no usable trial twice (environment error or no trial)")
                 (or_queue if item in or_queue else a_queue).remove(item)
             continue
         if item[0] in ("B", "Best") and s.get("daily429"):

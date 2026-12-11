@@ -60,3 +60,15 @@ Written the moment each gap is found. Newest last.
     world simplifies" 1). Not changed: the scenario is admitted. Found: 2026-12-10 pre-flight audit.
 22. **Google's docs say a mid-session model switch is supported** ("The backend manages compatibility", Interactions
     API page) while our r1 got a 400 on generateContent. The generateContent page has not been read.
+23. **The model pool changed after PREDICTIONS.md was frozen.** On 11 Dec the tutors required $0 spend, two
+    providers and a 3x price gap on BOTH input and output. The pool is now A = Gemini 4 Hydrogen (Google direct),
+    B = Nemotron 3 Ultra (OpenRouter `:free`). PREDICTIONS.md (frozen) still names Grok as the strong model; its
+    commitments are remapped: the "Grok -> Flash-Lite" check becomes a Nemotron -> Hydrogen check, and "which adapter
+    Grok uses" becomes "which adapter OpenRouter uses". Gaps 8 and 10 no longer affect the pool. Found: 2026-12-11.
+24. **The brief and the tutors' rule differ.** The brief asks for "three times as much per token" (most expensive vs
+    cheapest) and "cost per passed task at the prices you paid". The tutors' 11 Dec guide is stricter: $0 spend,
+    3x on input AND output, and reference spend (tokens x published price) reported next to actual spend ($0). We
+    follow the stricter rule and report both. At $0 the brief's "prices you paid" figure is $0 for every config.
+    Found: 2026-12-11.
+25. **Scope cut by the user (11 Dec, "Lean").** No second engine and no sub-task routing. Compaction is handled
+    only as "the cache resets"; no special compaction routing. DESIGN.md must say so. Found: 2026-12-11.

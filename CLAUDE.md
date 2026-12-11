@@ -92,6 +92,16 @@ Pi session -> signals (failed commands, failing tests, repeated edits, no progre
 9. Run A, B and Best on every held-out id. Start Friday, as soon as the ids arrive.
 10. RESULTS, FAILURES, CLAIMS, KNOWN_GAPS, DESIGN (max 2 pages), POLICY, README, MEMO (1 page). `audit`, then `parrot`.
 
+## Tutor update, 11 Dec 2026 (stricter than the brief; KNOWN_GAPS 23-25)
+- Spend $0. Two models from two different providers, >= 3x price gap on BOTH input and output (published
+  per-1M prices, date checked). Report actual spend ($0) next to reference spend (tokens x published price).
+- Pool chosen by me: A = Gemini 4 Hydrogen (Google direct), B = Nemotron 3 Ultra (OpenRouter `:free`).
+- Router: 429 -> back off, next key; 503 -> retry, then other key; 413 or repeated 503 -> switch provider.
+  Log every switch (key slot, model, why). Keys never in the repo or logs (log a key slot number only).
+- Free limits: Gemini counts per project, not per key; OpenRouter `:free` ~20 req/min, 50 req/day, extra keys add nothing.
+- Held-out ids are in HELDOUT.md (5 tasks). Scope is "Lean": no engine 2, no sub-task routing.
+- Ask before any multi-task batch (A, B or Best on the held-out ids): it can exhaust a daily free cap.
+
 ## Hard rules
 - NEVER invent, estimate or "fill in" a result. No run file means no number. A fabricated number disqualifies me.
 - Say "verified" only with the command and output that show it. Otherwise say "not verified".

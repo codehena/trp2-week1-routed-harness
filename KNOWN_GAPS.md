@@ -87,3 +87,21 @@ Written the moment each gap is found. Newest last.
 29. **Harbor's built-in Pi agent cannot load our plugin.** `harbor/agents/installed/pi.py` (0.28.0) passes only
     its own MCP and max-turns extensions. Best needs a small custom agent class (`--agent module:Class`) that
     uploads `src/` and `config/` and adds `--extension`. Not built yet. Found: 2026-12-11.
+    Update 2026-12-11: built as `harbor_agent/copperline_pi.py` (CopperlinePi; KeyedPi for A and B, which also
+    needed our keys passed into the container). First real Harbor run pending (tuning/t1).
+30. **Gap 20 answered: a mid-session switch from Nemotron into Hydrogen fails.** Probe p2 (2026-12-11,
+    `sandbox/probe/p2-nemotron-to-hydrogen`): Nemotron call 1 ok, `setModel` returned true, Hydrogen call 2 got
+    HTTP 400 "Function call is missing a thought_signature". Same error as r1 (Flash-Lite -> Hydrogen). n = 2 runs
+    across two source models. The policy floor "no mid-session switch into Gemini" stays. The opposite direction
+    (Hydrogen -> Nemotron) worked in smoke run s2 (calls 5-10 on Nemotron, no error), n = 1.
+31. **With policy 1.0.0, step-up can never happen after a step-down.** The engine advises step-up after 3 failed
+    commands, but the only strong model is Gemini and the floor blocks every mid-session switch into Gemini. So
+    Best runs Hydrogen for the first calls, then Nemotron to the end of the task; a step-up advice is recorded in
+    the trace with `policyRule: floor: ...` and not applied. Accepted by the user 2026-12-11 with the policy.
+32. **The cached-input price gap is only 1.25x.** Hydrogen cached input $0.075/1M vs Nemotron $0.06/1M
+    (config/prices.json). The 3x rule holds for input (5.0x) and output (6.25x), but a warm Hydrogen prefix costs
+    almost the same per token as Nemotron's cache, so most of a step-down's saving comes from output tokens.
+33. **Experiment logger blind spot.** `src/extensions/switch-experiment.ts` reads effort from `reasoning_effort` and
+    Gemini fields only; OpenRouter requests carry it in `reasoning` (probe p1 payload keys). Probe p1's
+    `payloadEffort: null` therefore does NOT mean no effort was sent. The router (`router.ts`) reads `reasoning`
+    and logged `{effort: "medium"}` on Nemotron in s2.

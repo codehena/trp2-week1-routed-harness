@@ -34,3 +34,5 @@ interim/*.zip
 simhours-scenario-author/
 simhours-world-author/
 .venv-*/
+tuning/
+tuning-*.log

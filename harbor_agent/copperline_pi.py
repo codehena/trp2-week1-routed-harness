@@ -37,13 +37,19 @@ def loader_source(trace_dir: str) -> str:
     )
 
 
-class CopperlinePi(Pi):
+class KeyedPi(Pi):
+    """Configs A and B: Harbor's Pi, unchanged, plus our two keys passed into the container (no plugin)."""
+
     def __init__(self, *args: Any, extra_env: dict[str, str] | None = None, **kwargs: Any):
         env = dict(extra_env or {})
         for name in PASS_THROUGH_KEYS:
             if name not in env and os.environ.get(name):
                 env[name] = os.environ[name]
         super().__init__(*args, extra_env=env, **kwargs)
+
+
+class CopperlinePi(KeyedPi):
+    """Config Best: KeyedPi plus the router plugin."""
 
     @override
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:

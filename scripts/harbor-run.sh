@@ -16,4 +16,4 @@ case "$CFG" in
 esac
 export PYTHONUTF8=1 PYTHONPATH="$(pwd)"
 exec .venv-harbor/Scripts/harbor.exe run -d swe-rebench/swe-rebench-leaderboard \
-  -a "$AGENT" -m "$MODEL" --ak version=1.8.0 -n 1 --env-file .env -o "$OUT" --skip-credential-checks "$@"
+  -a "$AGENT" -m "$MODEL" --ak version=1.8.0 -n 1 --environment-build-timeout-multiplier 4 --env-file .env -o "$OUT" --skip-credential-checks "$@"

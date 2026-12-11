@@ -105,3 +105,10 @@ Written the moment each gap is found. Newest last.
     Gemini fields only; OpenRouter requests carry it in `reasoning` (probe p1 payload keys). Probe p1's
     `payloadEffort: null` therefore does NOT mean no effort was sent. The router (`router.ts`) reads `reasoning`
     and logged `{effort: "medium"}` on Nemotron in s2.
+34. **First Harbor tuning run never reached the agent.** tuning/t1 (non-held-out task BerriAI__litellm-14715,
+    config Best, 2026-12-11 23:22-23:52 UTC+3): `EnvironmentStartTimeoutError: Environment start timed out after
+    1800.0 seconds` during `docker compose build`, while pulling the task's base image
+    `swerebench/sweb.eval.x86_64.berriai_1776_litellm-14715` (~2.3 GB in build cache at timeout). Zero LLM calls.
+    Cause: slow image download on this machine, not the plugin. Mitigation: `--environment-build-timeout-multiplier 4`
+    in scripts/harbor-run.sh, and pulling images before a run. Each held-out task needs its own image, so image
+    download time is part of every first run and must be in the time estimate.

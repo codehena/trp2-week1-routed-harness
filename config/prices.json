@@ -1,0 +1,39 @@
+{
+  "version": "2026-12-11",
+  "unit": "USD per 1M tokens",
+  "note": "Reference prices only. Actual spend is $0 (free tiers). Read by src/core/prices.ts and analysis/prices.py; tests/parity checks both agree.",
+  "models": {
+    "google/gemini-4-hydrogen": {
+      "role": "A (strong)",
+      "input": 1.5,
+      "cachedInput": 0.075,
+      "cacheWrite": 0,
+      "output": 7.5,
+      "minCacheTokens": 4096,
+      "cacheTtlSeconds": 300,
+      "sources": [
+        "https://aistudio.google.com/docs/pricing (read verbatim 2026-12-10: $1.50 in / $0.075 cached / $7.50 out)",
+        "https://openrouter.ai/api/v1/models google/gemini-4-hydrogen (fetched 2026-12-11: same prices)",
+        "https://aistudio.google.com/docs/caching (read 2026-12-08: implicit cache, no write charge, min 4,096 tokens on 3.x/4)"
+      ],
+      "assumptions": ["cacheTtlSeconds: Google does not publish an implicit-cache lifetime; 300 s is our assumption, not a fact (KNOWN_GAPS 26)."]
+    },
+    "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {
+      "role": "B (cheap)",
+      "referenceModel": "openrouter/nvidia/nemotron-3-ultra-550b-a55b",
+      "input": 0.3,
+      "cachedInput": 0.06,
+      "cacheWrite": 0,
+      "output": 1.2,
+      "minCacheTokens": 1024,
+      "cacheTtlSeconds": 300,
+      "sources": [
+        "https://openrouter.ai/api/v1/models nvidia/nemotron-3-ultra-550b-a55b (fetched 2026-12-11: prompt 0.0000003, completion 0.0000012, input_cache_read 0.00000006 per token)"
+      ],
+      "assumptions": [
+        "Reference price is the paid endpoint of the same model; the :free endpoint bills $0.",
+        "minCacheTokens and cacheTtlSeconds are not published for this route; both are assumptions (KNOWN_GAPS 26)."
+      ]
+    }
+  }
+}

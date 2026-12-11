@@ -1,0 +1,20 @@
+{
+  "note": "Same cases are checked by src/core/core.test.ts (TypeScript) and analysis/test_parity.py (Python) against config/prices.json. Expected values worked out by hand from the table.",
+  "cases": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "usage": { "uncachedInput": 3857, "cacheRead": 14279, "cacheWrite": 0, "output": 27 },
+      "expectedUsd": 0.007058925
+    },
+    {
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "usage": { "uncachedInput": 33000, "cacheRead": 0, "cacheWrite": 0, "output": 1000 },
+      "expectedUsd": 0.0111
+    },
+    {
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "usage": { "uncachedInput": 30, "cacheRead": 38016, "cacheWrite": 0, "output": 500 },
+      "expectedUsd": 0.00288996
+    }
+  ]
+}

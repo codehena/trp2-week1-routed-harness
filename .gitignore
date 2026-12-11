@@ -33,3 +33,4 @@ interim/*.zip
 # Sim Hours authoring skills (course material, like the brief)
 simhours-scenario-author/
 simhours-world-author/
+.venv-*/

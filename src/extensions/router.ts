@@ -11,14 +11,14 @@ import { adviseRules, type Effort, type Signals, type Thresholds, type Tier } fr
 import { applyPolicy, isGemini, type Policy } from "../core/policy.ts";
 import { routeError } from "../core/errorRouter.ts";
 
-const CONFIG = process.env.ROUTER_CONFIG_DIR ?? new URL("../../config/", import.meta.url).pathname;
-const OUT = process.env.ROUTER_TRACE_DIR ?? `${process.cwd()}/.trp2`;
-const TRACE = `${OUT}/route-decisions.jsonl`;
-const RECEIPT = `${OUT}/receipt.json`;
-
 type PolicyFile = Policy & Thresholds & { startTier: Tier };
 
 export default function (pi: ExtensionAPI) {
+  // Paths are read when Pi loads the plugin, so a wrapper (harbor_agent/) can set them first.
+  const CONFIG = process.env.ROUTER_CONFIG_DIR ?? new URL("../../config/", import.meta.url).pathname;
+  const OUT = process.env.ROUTER_TRACE_DIR ?? `${process.cwd()}/.trp2`;
+  const TRACE = `${OUT}/route-decisions.jsonl`;
+  const RECEIPT = `${OUT}/receipt.json`;
   const prices: PriceTable = loadPrices(`${CONFIG}/prices.json`);
   const policy: PolicyFile = JSON.parse(readFileSync(`${CONFIG}/policy.json`, "utf8"));
   let enabled = policy.enabled && process.env.ROUTER_OFF !== "1";

@@ -1,6 +1,6 @@
 {
-  "version": "0.1.0-proposed",
-  "status": "PROPOSED by Claude, 2026-12-11. Every number below is the user's decision (CLAUDE.md) and is NOT yet confirmed.",
+  "version": "1.0.0",
+  "status": "Confirmed by the user 2026-12-11 (proposed by Claude, accepted unchanged).",
   "enabled": true,
   "models": {
     "strong": "google/gemini-4-hydrogen",

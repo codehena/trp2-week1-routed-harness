@@ -105,7 +105,7 @@ def run(cfg: str, task: str, base: str = "runs") -> dict:
     t0 = time.time()
     with (out / "harbor-stdout.log").open("w", encoding="utf-8") as f:
         p = subprocess.run(
-            [GIT_BASH, "scripts/harbor-run.sh", cfg, str(out.relative_to(ROOT)).replace("\\", "/"), "-i", task],
+            [GIT_BASH, "scripts/harbor-run.sh", cfg, str(out.relative_to(ROOT)).replace("\\", "/"), "-i", f"swe-rebench/{task}"],  # Harbor names carry the dataset prefix (dry-run checked 12 Dec)
             cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, timeout=4 * 3600,
         )
     s = summarize(out)

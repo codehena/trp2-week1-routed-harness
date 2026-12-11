@@ -72,3 +72,18 @@ Written the moment each gap is found. Newest last.
     Found: 2026-12-11.
 25. **Scope cut by the user (11 Dec, "Lean").** No second engine and no sub-task routing. Compaction is handled
     only as "the cache resets"; no special compaction routing. DESIGN.md must say so. Found: 2026-12-11.
+26. **Cache lifetime and Nemotron's cache minimum are assumptions.** `config/prices.json` uses a 300 s cache
+    lifetime for both models and a 1,024-token minimum for Nemotron. Neither provider publishes these for our
+    routes. The pricer's "warm" is therefore a guess; the trace records the real `cacheRead` next to it.
+    Found: 2026-12-11.
+27. **The error router is only partly wired into Pi.** `src/core/errorRouter.ts` is unit-tested for 413/429/503,
+    but in the plugin: (a) each provider has ONE key slot (Pi reads one env key per provider), so "next key" never
+    fires; (b) `after_provider_response` gave no HTTP status for Google in smoke run s1 (`httpStatus: null`), so
+    the status is parsed from the error text; (c) whether a `setModel` made after an error applies to Pi's own
+    automatic retry is NOT verified (no real 413/429/503 seen yet with the plugin on). Found: 2026-12-11.
+28. **Harbor runs 4 trials at once by default.** `harbor run --help` (Harbor 0.28.0) shows `--n-concurrent / -n`,
+    default 4. Every run command must pass `-n 1` (PREDICTIONS s3). Gap 15's flag name is now verified;
+    sequential running is not yet shown by a run. Found: 2026-12-11.
+29. **Harbor's built-in Pi agent cannot load our plugin.** `harbor/agents/installed/pi.py` (0.28.0) passes only
+    its own MCP and max-turns extensions. Best needs a small custom agent class (`--agent module:Class`) that
+    uploads `src/` and `config/` and adds `--extension`. Not built yet. Found: 2026-12-11.

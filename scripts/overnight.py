@@ -29,6 +29,7 @@ HELD = [
     "sigma67__ytmusicapi-909_interface",
 ]
 TUNING = "BerriAI__litellm-14715"
+GIT_BASH = r"C:\Program Files\Git\usr\bin\bash.exe"  # not WSL bash
 ENV_ERRORS = {"EnvironmentStartTimeoutError"}
 DAILY_429 = re.compile(r"free-models-per-day|per[- ]day|daily limit", re.I)
 RATE_429 = re.compile(r"\b429\b")
@@ -104,7 +105,7 @@ def run(cfg: str, task: str, base: str = "runs") -> dict:
     t0 = time.time()
     with (out / "harbor-stdout.log").open("w", encoding="utf-8") as f:
         p = subprocess.run(
-            ["bash", "scripts/harbor-run.sh", cfg, str(out.relative_to(ROOT)).replace("\\", "/"), "-i", task],
+            [GIT_BASH, "scripts/harbor-run.sh", cfg, str(out.relative_to(ROOT)).replace("\\", "/"), "-i", task],
             cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, timeout=4 * 3600,
         )
     s = summarize(out)
@@ -114,19 +115,23 @@ def run(cfg: str, task: str, base: str = "runs") -> dict:
     return s
 
 
-def wait_for_image(name: str, max_min: int = 90) -> None:
-    for _ in range(max_min * 2):
-        ok = subprocess.run(["docker", "image", "inspect", name], capture_output=True).returncode == 0
-        if ok:
-            log(f"image ready: {name}")
-            return
+def pull_image(name: str, tries: int = 3) -> bool:
+    """docker pull with retries (one 75-min pull failed with no message on 12 Dec, KNOWN_GAPS 34)."""
+    for i in range(1, tries + 1):
+        t0 = time.time()
+        p = subprocess.run(["docker", "pull", "-q", name], capture_output=True, text=True, timeout=3 * 3600)
+        mins = round((time.time() - t0) / 60, 1)
+        if p.returncode == 0:
+            log(f"image ready: {name} (pull try {i}, {mins} min)")
+            return True
+        log(f"image pull failed: {name} (try {i}, {mins} min, exit {p.returncode}): {(p.stderr or '').strip()[:200]}")
         time.sleep(30)
-    log(f"image still missing after {max_min} min: {name}; continuing (Harbor will pull it)")
+    return False
 
 
 def main() -> None:
     log("driver started (tag heldout-freeze-1)")
-    wait_for_image("swerebench/sweb.eval.x86_64.berriai_1776_litellm-14715:latest")
+    pull_image("swerebench/sweb.eval.x86_64.berriai_1776_litellm-14715:latest")
     if not list((ROOT / "tuning" / "Best" / TUNING).glob("attempt-*/*/*/result.json")):
         s = run("Best", TUNING, base="tuning")
         if s.get("exception") in ENV_ERRORS:

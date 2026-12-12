@@ -33,6 +33,10 @@ GIT_BASH = r"C:\Program Files\Git\bin\bash.exe"  # Git wrapper sets PATH (usr\bi
 ENV_ERRORS = {"EnvironmentStartTimeoutError"}
 DAILY_429 = re.compile(r"free-models-per-day|per[- ]day|daily limit", re.I)
 RATE_429 = re.compile(r"\b429\b")
+GOOGLE_DAILY = re.compile(r"PerDay[A-Za-z-]*FreeTier|requests per day limit exceeded on Free Tier", re.I)  # tuning attempt 2
+OR_DAILY = re.compile(r"free-models-per-day", re.I)
+USES = {"A": {"google"}, "B": {"openrouter"}, "Best": {"google", "openrouter"}}
+RESET = {"google": (11, 5), "openrouter": (3, 5)}  # EAT: Google midnight Pacific (11:00), OpenRouter 00:00 UTC (03:00)
 
 
 def now() -> dt.datetime:
@@ -81,7 +85,8 @@ def summarize(job_root: Path) -> dict:
         text += ttext
         switches = sum(1 for l in ttext.splitlines() if '"switched":true' in l and '"applied":true' in l)
     daily = bool(RATE_429.search(text) and DAILY_429.search(text))
-    return {
+    capped = sorted({"google"} if GOOGLE_DAILY.search(text) else set()) + (["openrouter"] if OR_DAILY.search(text) else [])
+    return {"cappedBy": capped,
         "trial": t.name, "exception": exc, "rewards": rewards, "calls": calls, "byModel": models,
         "errorCalls": errors, "switches": switches, "daily429": daily,
         "started": r.get("started_at"), "finished": r.get("finished_at"),
@@ -91,7 +96,7 @@ def summarize(job_root: Path) -> dict:
 def completed(cfg: str, task: str) -> bool:
     for attempt in sorted((ROOT / "runs" / cfg / task).glob("attempt-*")):
         s = summarize(attempt)
-        if s["trial"] and s["exception"] not in ENV_ERRORS and not s["daily429"]:
+        if s["trial"] and s["exception"] not in ENV_ERRORS and not s["cappedBy"]:
             return True
     return False
 
@@ -129,65 +134,53 @@ def pull_image(name: str, tries: int = 3) -> bool:
     return False
 
 
+def next_reset(provider: str) -> dt.datetime:
+    h, m = RESET[provider]
+    r = now().replace(hour=h, minute=m, second=0, microsecond=0)
+    return r if r > now() else r + dt.timedelta(days=1)
+
+
 def main() -> None:
     log("driver started (tag heldout-freeze-3)")
-    pull_image("swerebench/sweb.eval.x86_64.berriai_1776_litellm-14715:latest")
-    if not list((ROOT / "tuning" / "Best" / TUNING).glob("attempt-*/*/*/result.json")):
-        s = run("Best", TUNING, base="tuning")
-        if s.get("trial") is None and s.get("wallMin", 0) < 1:
-            log("ABORT: tuning run died in under a minute with no trial; see harbor-stdout.log")
-            return
-        if s.get("exception") in ENV_ERRORS:
-            run("Best", TUNING, base="tuning")
-
-    or_queue = [(c, t) for t in HELD for c in ("Best", "B")]
-    a_queue = [("A", t) for t in HELD]
-    blocked_until: dt.datetime | None = None
-    or_stopped = False
-    env_retries: dict[tuple[str, str], int] = {}
+    deadline = now().replace(hour=22, minute=0, second=0, microsecond=0)  # leave the last hour for write-up
+    # User order (12 Dec): Best and B across all 5 tasks first, then A.
+    queue = [(c, t) for c in ("Best", "B") for t in HELD] + [("A", t) for t in HELD]
+    blocked: dict[str, dt.datetime] = {}  # provider -> time its daily cap resets
+    tries: dict[tuple[str, str], int] = {}
     fast_fails = 0
-
     while True:
-        or_queue = [x for x in or_queue if not completed(*x)]
-        a_queue = [x for x in a_queue if not completed(*x)]
-        if or_stopped:
-            or_queue = []
-        if not or_queue and not a_queue:
-            break
-        or_ready = or_queue and (blocked_until is None or now() >= blocked_until)
-        if or_ready:
-            item = or_queue[0]
-        elif a_queue:
-            item = a_queue[0]
-        else:
-            wait = (blocked_until - now()).total_seconds()
-            log(f"waiting {int(wait // 60)} min for the OpenRouter daily reset (until {blocked_until:%H:%M})")
-            time.sleep(max(60, wait))
+        queue = [x for x in queue if not completed(*x)]
+        if not queue:
+            log("driver finished: every pair has a usable trial")
+            return
+        if now() >= deadline:
+            log(f"driver stopped at the 22:00 EAT cutoff; not run: {queue}")
+            return
+        ready = [x for x in queue if not any(blocked.get(pv, now()) > now() for pv in USES[x[0]])]
+        if not ready:
+            until = min(max(blocked[pv] for pv in USES[c] if pv in blocked) for c, _ in queue)
+            if until >= deadline:
+                log(f"STOP: daily caps {dict((k, f'{v:%H:%M}') for k, v in blocked.items())} reset after the deadline; not run: {queue}")
+                return
+            log(f"all remaining pairs wait for a daily-cap reset; sleeping until {until:%H:%M} EAT")
+            time.sleep(max(60, (until - now()).total_seconds()))
             continue
-
+        item = ready[0]
         s = run(*item)
+        tries[item] = tries.get(item, 0) + 1
         if s.get("trial") is None and s.get("wallMin", 0) < 1:
             fast_fails += 1
             if fast_fails >= 3:
-                log(f"ABORT: 3 runs in a row died in under a minute with no trial (last exit {s.get('exit')}); see harbor-stdout.log")
+                log(f"ABORT: 3 runs in a row died in under a minute with no trial (last exit {s.get('exit')})")
                 return
         else:
             fast_fails = 0
-        if s.get("exception") in ENV_ERRORS or s.get("trial") is None:
-            env_retries[item] = env_retries.get(item, 0) + 1
-            if env_retries[item] >= 2:
-                log(f"GIVE UP {item}: no usable trial twice (environment error or no trial)")
-                (or_queue if item in or_queue else a_queue).remove(item)
-            continue
-        if item[0] in ("B", "Best") and s.get("daily429"):
-            reset = now().replace(hour=3, minute=5, second=0, microsecond=0)
-            if now() < reset.replace(minute=0) and blocked_until is None:
-                blocked_until = reset
-                log(f"OpenRouter DAILY 429 during {item}; OpenRouter runs paused until 03:05 EAT, running A meanwhile")
-            else:
-                or_stopped = True
-                log(f"OpenRouter DAILY 429 again during {item} at {now():%H:%M} EAT: OpenRouter runs STOPPED (cutoff)")
-    log("driver finished: queue empty or OpenRouter stopped")
+        for pv in s.get("cappedBy") or []:
+            blocked[pv] = next_reset(pv)
+            log(f"DAILY CAP: {pv} during {item}; {pv} runs paused until {blocked[pv]:%H:%M} EAT (run kept as evidence, will rerun if time allows)")
+        if tries[item] >= 3 and not completed(*item):
+            log(f"GIVE UP {item}: no usable trial after 3 attempts")
+            queue.remove(item)
 
 
 if __name__ == "__main__":

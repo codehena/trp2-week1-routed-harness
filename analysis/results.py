@@ -209,6 +209,29 @@ def render(runs: Path, tasks: list[str]) -> str:
                 f"{models} | {fmt_usd(x.ref_usd)} | {x.agent_min if x.agent_min is not None else '-'} | "
                 f"{x.pace_wait_s:.0f} | {x.switches if x.switches is not None else '-'} | `{trial}` |"
             )
+    out += [
+        "",
+        "## All attempts",
+        "",
+        "Every trial on disk, oldest first, including runs cut by a daily cap (none is hidden by the pick rule above).",
+        "",
+        "| Config | Task | Attempt | Status | Reward | Calls (errors) | Calls by model | Uncached in | Cached in | "
+        "Output | Reference cost | Agent min | Switches |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for c in CONFIGS:
+        for t in tasks:
+            paths = sorted((runs / c / t).glob("attempt-*/*/*/result.json"), key=lambda p: p.stat().st_mtime)
+            for p in paths:
+                x = read_trial(c, t, p.parent)
+                attempt = p.parent.parent.parent.name
+                models = ", ".join(f"{k.split('/')[-1]}: {v}" for k, v in x.by_model.items()) or "-"
+                out.append(
+                    f"| {c} | {t} | {attempt} | {x.status} | {x.reward if x.reward is not None else '-'} | "
+                    f"{x.calls} ({x.error_calls}) | {models} | {x.uncached} | {x.cache_read} | {x.output} | "
+                    f"{fmt_usd(x.ref_usd)} | {x.agent_min if x.agent_min is not None else '-'} | "
+                    f"{x.switches if x.switches is not None else '-'} |"
+                )
     return "\n".join(out) + "\n"
 
 

@@ -1,0 +1,145 @@
+{
+    "schema_version": 1,
+    "id": "4d322e65-bdf3-4457-ac89-b4b5ea729698",
+    "task_name": "swe-rebench/BerriAI__litellm-14715",
+    "trial_name": "BerriAI__litellm-14715__pDZu8bE",
+    "trial_uri": "file:///C:/projects/trp2-week1-routed-harness/tuning/Best/BerriAI__litellm-14715/attempt-1/2026-12-12__02-52-41/BerriAI__litellm-14715__pDZu8bE",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "BerriAI__litellm-14715",
+        "ref": "sha256:080a9f2d2d77e6148a9edfdd9ef5c75af57af8c0801c8e0e3a535edec572aec3"
+    },
+    "source": "swe-rebench/swe-rebench-leaderboard",
+    "task_checksum": "d407c654827a49b7efd1b5db509e4f2247edc092aeeb4d323350799aa1bf4a9f",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/BerriAI__litellm-14715",
+            "ref": "sha256:080a9f2d2d77e6148a9edfdd9ef5c75af57af8c0801c8e0e3a535edec572aec3",
+            "overwrite": false,
+            "download_dir": null,
+            "source": "swe-rebench/swe-rebench-leaderboard"
+        },
+        "trial_name": "BerriAI__litellm-14715__pDZu8bE",
+        "trials_dir": "tuning\\Best\\BerriAI__litellm-14715\\attempt-1\\2026-12-12__02-52-41",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": 4.0,
+        "agent": {
+            "name": "harbor_agent.copperline_pi:CopperlinePi",
+            "import_path": null,
+            "model_name": "google/gemini-4-hydrogen",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "74537d42-faa2-4b3b-b2dc-6fcd344d27de",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "google/gemini-4-hydrogen",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 31542,
+        "n_cache_tokens": 13047,
+        "n_output_tokens": 668,
+        "cost_usd": 0.033731025,
+        "model_usage": {
+            "google/gemini-4-hydrogen": {
+                "n_input_tokens": 31542,
+                "n_cache_tokens": 13047,
+                "n_output_tokens": 668,
+                "cost_usd": 0.033731025
+            },
+            "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {
+                "n_input_tokens": 0,
+                "n_cache_tokens": 0,
+                "n_output_tokens": 0,
+                "cost_usd": null
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-11T23:52:52.018961Z",
+    "finished_at": "2026-12-12T00:01:40.350607Z",
+    "environment_setup": {
+        "started_at": "2026-12-11T23:52:52.720465Z",
+        "finished_at": "2026-12-11T23:53:49.347483Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-11T23:53:49.347618Z",
+        "finished_at": "2026-12-11T23:58:01.505194Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-11T23:58:01.505728Z",
+        "finished_at": "2026-12-11T23:58:49.481497Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-11T23:58:51.518016Z",
+        "finished_at": "2026-12-12T00:01:35.909568Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

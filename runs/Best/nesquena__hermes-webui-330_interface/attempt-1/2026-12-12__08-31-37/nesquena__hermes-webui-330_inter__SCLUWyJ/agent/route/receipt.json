@@ -1,0 +1,21 @@
+{
+  "kind": "receipt",
+  "policyVersion": "1.1.0",
+  "pricesVersion": "2026-12-12",
+  "enabled": true,
+  "calls": 18,
+  "switches": 1,
+  "byModel": {
+    "google/gemini-3.8-flash": {
+      "calls": 18,
+      "uncachedInput": 55328,
+      "cacheRead": 101827,
+      "cacheWrite": 0,
+      "output": 1035
+    }
+  },
+  "actualSpendUsd": 0,
+  "referenceSpendUsd": 0.053014,
+  "referenceSpendIfAllOnStrongUsd_estimate": 0.053014,
+  "note": "Reference spend = reported tokens x published prices (config/prices.json). The all-on-strong figure reuses the same tokens, so it is an estimate, not a measurement."
+}

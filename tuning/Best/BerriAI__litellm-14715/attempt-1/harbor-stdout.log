@@ -1,0 +1,25 @@
+LiteLLM could not resolve model 'google/gemini-4-hydrogen'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+LiteLLM could not resolve model 'google/gemini-4-hydrogen'; passing it unchanged to the agent. For an OpenAI-compatible endpoint, use openai/<model-id> with OPENAI_API_KEY and OPENAI_BASE_URL. Use --api-format if supported, or --api-key-name and --base-url to override the connection.
+  1/1 Mean: 0.000 ---------------------------------------- 0:08:48 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • google/gemini-4-hydrogen
+┌────────┬────────────┬───────┐
+│ Trials │ Exceptions │  Mean │
+├────────┼────────────┼───────┤
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┌────────┬───────┐
+│ Reward │ Count │
+├────────┼───────┤
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 8m 48s
+Results written to 
+tuning\Best\BerriAI__litellm-14715\attempt-1\2026-12-12__02-52-41\result.json
+Inspect results by running `harbor view 
+tuning\Best\BerriAI__litellm-14715\attempt-1`
+Share results by running `harbor upload 
+tuning\Best\BerriAI__litellm-14715\attempt-1\2026-12-12__02-52-41`
+

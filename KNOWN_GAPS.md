@@ -165,3 +165,18 @@ Written the moment each gap is found. Newest last.
     does not explain why 53 calls succeeded under a 50/day limit. B on the other 4 tasks cannot run before the
     deadline. The 429 body says 10 credits unlock 1,000 free requests per day; that is a spend, so it is the
     user's decision under the $0 rule and was not done.
+40. **The error router's provider switch never took effect in any measured run.** On a Google 429 the router
+    decided `switch_provider` to the OpenRouter model and marked it `applied` (tuning attempt 1 call 8, a
+    per-minute 429; tuning attempt 2 call 6 and held-out Best call 18, daily 429s; agent/route/route-decisions.jsonl).
+    No call ran after it. Pi 1.8.0 treats Google's "quota exceeded" 429 as non-retryable
+    (`NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN`, pi-ai/dist/utils/retry.js; notes/OWNERSHIP.md), so the agent
+    turn ends on that error, and our switch only applies to a next call that never comes. The 413/429/503 rule
+    ("switch provider") is implemented in the decision but does not rescue a session in Pi 1.8.0 when the provider
+    error is non-retryable. Found 2026-12-12 while drafting FAILURES.md (`python -m analysis.predictions_check`).
+    Not fixed: fixing it means changing the plugin after the freeze (heldout-freeze-3), which would need Best rerun
+    on every id, and the free caps make that impossible before the deadline.
+41. **The receipt counts a decided switch that never ran.** Held-out Best receipt.json says `"switches": 1`, but
+    all 18 calls ran on google/gemini-3.8-flash (same file, byModel). router.ts adds to `totals.switches` when
+    it applies a router action (line 121), before any call uses the new model. RESULTS.md counts switches from
+    decision records with `switched` and `applied` true, and shows 0 for this run. The two figures disagree; the
+    RESULTS.md figure matches the calls. Not fixed, same reason as 40.

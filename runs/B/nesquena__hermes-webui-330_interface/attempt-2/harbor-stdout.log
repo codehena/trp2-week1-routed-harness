@@ -1,0 +1,24 @@
+  1/1 Mean: 0.000 ---------------------------------------- 0:02:51 0:00:00
+swe-rebench/swe-rebench-leaderboard • pi • nvidia/nemotron-3.5-super-vl:free
+┌────────┬────────────┬───────┐
+│ Trials │ Exceptions │  Mean │
+├────────┼────────────┼───────┤
+│      1 │          0 │ 0.000 │
+└────────┴────────────┴───────┘
+
+┌────────┬───────┐
+│ Reward │ Count │
+├────────┼───────┤
+│ 0.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 2m 51s
+Results written to 
+runs\B\nesquena__hermes-webui-330_interface\attempt-2\2026-12-12__09-03-16\resu
+lt.json
+Inspect results by running `harbor view 
+runs\B\nesquena__hermes-webui-330_interface\attempt-2`
+Share results by running `harbor upload 
+runs\B\nesquena__hermes-webui-330_interface\attempt-2\2026-12-12__09-03-16`
+

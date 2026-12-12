@@ -1,0 +1,37 @@
+Skipping image OS validation for hb__9ac56470304f50c63184886458c4c682: docker inspect returned 1
+Running command: set -euo pipefail; curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.2/install.sh | env -u NODE_VERSION bash && export NVM_DIR="$HOME/.nvm" && \. "$NVM_DIR/nvm.sh" || true && command -v nvm &>/dev/null || { echo 'Error: NVM failed to load' >&2; exit 1; } && nvm install 22 && nvm alias default 22 && npm -v && npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0 && pi --version
+Command outputs captured
+Running command: mkdir -p /opt/copperline && chmod 755 /opt/copperline
+Command outputs captured
+Running command: chmod -R a+rX /opt/copperline
+Command outputs captured
+Running command: mkdir -p ~/.pi/agent/extensions /logs/agent/route && printf '%s' 'import router from "/opt/copperline/src/extensions/router.ts";
+export default function (pi: any) {
+  process.env.ROUTER_CONFIG_DIR ??= "/opt/copperline/config";
+  process.env.ROUTER_TRACE_DIR ??= "/logs/agent/route";
+  return router(pi);
+}
+' > ~/.pi/agent/extensions/copperline-route.ts
+Command outputs captured
+Running command: mkdir -p ~/.pi/agent/extensions /logs/agent/pace && printf '%s' 'import pace from "/opt/copperline/src/extensions/pace.ts";
+export default function (pi: any) {
+  process.env.ROUTER_CONFIG_DIR ??= "/opt/copperline/config";
+  process.env.PACE_TRACE_DIR ??= "/logs/agent/pace";
+  return pace(pi);
+}
+' > ~/.pi/agent/extensions/copperline-pace.ts
+Command outputs captured
+Running command: pi_instruction_ee1e16cb022e427f911729997c5e61ba="$PI_INSTRUCTION_EE1E16CB022E427F911729997C5E61BA"; unset PI_INSTRUCTION_EE1E16CB022E427F911729997C5E61BA; . ~/.nvm/nvm.sh; mkdir -p /logs/agent/pi/sessions && { status=$(exec 3>&1; { printf "%s" "$pi_instruction_ee1e16cb022e427f911729997c5e61ba" | pi --print --mode json --session-dir /logs/agent/pi/sessions --model google/gemini-4-hydrogen 3>&- 2>&1; echo "$?" >&3; } | node -e 'const fs = require("node:fs");
+const lines = require("node:readline").createInterface({
+    input: process.stdin, crlfDelay: Infinity,
+});
+lines.on("line", line => {
+    let type;
+    try { type = JSON.parse(line)?.type; } catch { /* plain-text diagnostic */ }
+    if (type !== "message_update" && type !== "tool_execution_update") {
+        fs.writeFileSync(1, line + "\n");
+    }
+});' 3>&- > /logs/agent/pi.txt) || status=$?; if [ "$status" != 0 ]; then tail -c 8192 /logs/agent/pi.txt >&2; exit "${status:-1}"; fi; }
+Command outputs captured
+Wrote Pi trajectory to tuning\Best\BerriAI__litellm-14715\attempt-2\2026-12-12__03-02-29\BerriAI__litellm-14715__cXVE6uN\agent\trajectory.json
+Collecting main service artifacts

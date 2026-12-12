@@ -124,3 +124,11 @@ Written the moment each gap is found. Newest last.
     DAILY request limit is unknown to us, so A and Best may still stop on a daily cap; (d) the router's
     `latencyMs` may or may not include the wait (checked on the paced tuning run, see OVERNIGHT_LOG.md).
     New freeze tag: `heldout-freeze-2`.
+36. **Gemini 4 Hydrogen free tier allows only 20 requests per day per project, and that blocks A and Best.**
+    Tuning attempt 2 (2026-12-12, paced) ended on call 6 with HTTP 429, quotaId
+    `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, quotaValue 20, retryDelay 28137 s (agent/pi.txt). The
+    tutor guide warned that Gemini counts per project, not per key. With one reset left before the deadline (~11:02
+    EAT, 12 Dec), the whole remaining Hydrogen budget is about 20 calls. That is fewer than one tuning run used
+    (8 + 6 calls, both stopped by 429s, both reward 0). Config A (Hydrogen only) and Best (starts on Hydrogen) on 5
+    held-out tasks cannot finish on the free tier. Which runs happen, and whether the pool changes, is the user's
+    decision (open as of 03:15 EAT).

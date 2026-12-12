@@ -16,3 +16,8 @@ No numbers are typed by hand: everything below is copied from run files by scrip
 - 2026-12-12 02:50:14 END Best BerriAI__litellm-14715: {"trial": null, "exit": 1, "wallMin": 0.4}
 - 2026-12-12 02:50:14 ABORT: tuning run died in under a minute with no trial; see harbor-stdout.log
 - 2026-12-12 02:52:31 FIX 2: Harbor rejected '-i BerriAI__litellm-14715' ("No tasks matched"; names are 'swe-rebench/<id>'). Driver now passes the prefix; harbor --dry-run gives '1 trial' for the tuning id and all 5 held-out ids (metadata only, no task contents opened). Failed attempt folder (no trial, no model call) deleted.
+- 2026-12-12 02:52:35 driver started (tag heldout-freeze-1)
+- 2026-12-12 02:52:38 image ready: swerebench/sweb.eval.x86_64.berriai_1776_litellm-14715:latest (pull try 1, 0.1 min)
+- 2026-12-12 02:52:38 START Best BerriAI__litellm-14715 (tuning, attempt 1)
+- 2026-12-12 03:02:01 END Best BerriAI__litellm-14715 (tuning attempt 1, logged after the driver was stopped): {"trial": "BerriAI__litellm-14715__pDZu8bE", "exception": null, "rewards": {"reward": 0.0}, "calls": 8, "byModel": {"google/gemini-4-hydrogen": 8}, "errorCalls": 1, "switches": 0, "daily429": false, "started": "2026-12-11T23:52:52.018961Z", "finished": "2026-12-12T00:01:40.350607Z", "wallMin": null}
+- 2026-12-12 03:02:01 FINDING: call 8 got Google 429 "Quota exceeded ... generate_content_free_tier_requests, limit: 5" (per MINUTE). Pi 1.8.0 never retries errors containing "quota exceeded" (pi-ai/dist/utils/retry.js), so the run ended after 8 calls. Router chose switch_provider->Nemotron but the session had already ended. Driver stopped before any held-out run. Fix: pacing extension in ALL configs (google 13 s, openrouter 3.5 s gap), KNOWN_GAPS 35.

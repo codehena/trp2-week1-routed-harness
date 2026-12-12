@@ -1,0 +1,5 @@
+{
+  "version": "2026-12-12",
+  "why": "Free-tier requests-per-minute limits. google: 5 RPM observed in the 429 body on tuning run 2026-12-12 (Gemini 4 Hydrogen free tier) -> 13 s gap (12 s + margin). openrouter: ~20 req/min for :free models (tutor guide, CLAUDE.md) -> 3.5 s gap.",
+  "minIntervalMs": { "google": 13000, "openrouter": 3500 }
+}

@@ -112,3 +112,15 @@ Written the moment each gap is found. Newest last.
     Cause: slow image download on this machine, not the plugin. Mitigation: `--environment-build-timeout-multiplier 4`
     in scripts/harbor-run.sh, and pulling images before a run. Each held-out task needs its own image, so image
     download time is part of every first run and must be in the time estimate.
+35. **Gemini free tier: 5 requests per minute, and Pi does not retry it, so every config is now paced.** Tuning
+    run 2026-12-12 (non-held-out BerriAI__litellm-14715, Best): call 8 got HTTP 429 "Quota exceeded for metric
+    ...generate_content_free_tier_requests, limit: 5 ... per minute". Pi 1.8.0 lists "quota exceeded" as never
+    retryable (`pi-ai/dist/utils/retry.js`, NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN; checked in the trp2-pi:1.8.0
+    image), so the run ended after 8 calls with reward 0. Fix, after the first freeze tag and before any held-out
+    run: `src/extensions/pace.ts` waits before each request so requests to one provider are at least
+    `config/pace.json` apart (google 13 s, openrouter 3.5 s). It is loaded in A, B and Best alike and logs every
+    wait to `agent/pace/pace.jsonl`. Consequences: (a) wall-clock includes pacing waits; (b) Pi calls that do not go
+    through `before_provider_request` (if any, e.g. compaction) are not paced (not verified); (c) Gemini's free
+    DAILY request limit is unknown to us, so A and Best may still stop on a daily cap; (d) the router's
+    `latencyMs` may or may not include the wait (checked on the paced tuning run, see OVERNIGHT_LOG.md).
+    New freeze tag: `heldout-freeze-2`.

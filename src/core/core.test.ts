@@ -7,6 +7,7 @@ import { priceStayVsSwitch } from "./pricer.ts";
 import { routeError } from "./errorRouter.ts";
 import { adviseRules, type Thresholds } from "./engine.ts";
 import { applyPolicy, type Policy } from "./policy.ts";
+import { paceWaitMs } from "./pace.ts";
 
 const root = new URL("../../", import.meta.url);
 const table = loadPrices(new URL("config/prices.json", root).pathname);
@@ -105,4 +106,11 @@ test("pricer veto: a step-down that costs more than staying is blocked", () => {
     { callIndex: 6, currentTier: "strong", taskReferenceSpendUsd: 0, price });
   assert.equal(d.switched, false);
   assert.match(d.ruleFired, /^pricer/);
+});
+
+test("pace: first request never waits; the next waits out the rest of the interval; late requests do not wait", () => {
+  assert.equal(paceWaitMs(undefined, 1_000, 13_000), 0);
+  assert.equal(paceWaitMs(1_000, 5_000, 13_000), 9_000);
+  assert.equal(paceWaitMs(1_000, 20_000, 13_000), 0);
+  assert.equal(paceWaitMs(1_000, 2_000, 0), 0);
 });

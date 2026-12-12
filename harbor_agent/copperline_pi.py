@@ -1,4 +1,5 @@
-"""Harbor agent for config Best: Harbor's built-in Pi agent plus our router plugin.
+"""Harbor agents: KeyedPi (configs A, B) and CopperlinePi (config Best = KeyedPi + router plugin).
+All three load the same pacing extension (src/extensions/pace.ts, KNOWN_GAPS 35) so the comparison stays fair.
 
 Use: harbor run --agent harbor_agent.copperline_pi:CopperlinePi -m google/gemini-4-hydrogen --ak version=1.8.0 -n 1 ...
 Harbor's Pi agent (harbor/agents/installed/pi.py, 0.28.0) loads only its own extensions (KNOWN_GAPS 29), so before
@@ -37,8 +38,20 @@ def loader_source(trace_dir: str) -> str:
     )
 
 
+def pace_loader_source(pace_dir: str) -> str:
+    """Loader for the pacing extension (every config)."""
+    return (
+        f'import pace from "{REMOTE}/src/extensions/pace.ts";\n'
+        "export default function (pi: any) {\n"
+        f'  process.env.ROUTER_CONFIG_DIR ??= "{REMOTE}/config";\n'
+        f'  process.env.PACE_TRACE_DIR ??= "{pace_dir}";\n'
+        "  return pace(pi);\n"
+        "}\n"
+    )
+
+
 class KeyedPi(Pi):
-    """Configs A and B: Harbor's Pi, unchanged, plus our two keys passed into the container (no plugin)."""
+    """Configs A and B: Harbor's Pi plus our two keys and the pacing extension (no router plugin)."""
 
     def __init__(self, *args: Any, extra_env: dict[str, str] | None = None, **kwargs: Any):
         env = dict(extra_env or {})
@@ -47,23 +60,34 @@ class KeyedPi(Pi):
                 env[name] = os.environ[name]
         super().__init__(*args, extra_env=env, **kwargs)
 
+    async def install_extension(self, environment: BaseEnvironment, name: str, source: str, mkdir: str) -> None:
+        """Upload src/ and config/ (once) and drop a loader Pi auto-discovers in ~/.pi/agent/extensions/."""
+        if not getattr(self, "_uploaded", False):
+            await self.exec_as_root(environment, command=f"mkdir -p {REMOTE} && chmod 755 {REMOTE}")
+            await environment.upload_dir(REPO / "src", f"{REMOTE}/src")
+            await environment.upload_dir(REPO / "config", f"{REMOTE}/config")
+            await self.exec_as_root(environment, command=f"chmod -R a+rX {REMOTE}")
+            self._uploaded = True
+        await self.exec_as_agent(
+            environment,
+            command=(
+                f"mkdir -p ~/.pi/agent/extensions {shlex.quote(mkdir)} && "
+                f"printf '%s' {shlex.quote(source)} > ~/.pi/agent/extensions/{name}.ts"
+            ),
+        )
+
+    @override
+    async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        pace_dir = f"{self.environment_logs_dir}/pace"
+        await self.install_extension(environment, "copperline-pace", pace_loader_source(pace_dir), pace_dir)
+        await super().run(instruction, environment, context)
+
 
 class CopperlinePi(KeyedPi):
-    """Config Best: KeyedPi plus the router plugin."""
+    """Config Best: KeyedPi (keys + pacing) plus the router plugin."""
 
     @override
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         trace_dir = f"{self.environment_logs_dir}/route"
-        await self.exec_as_root(environment, command=f"mkdir -p {REMOTE} && chmod 755 {REMOTE}")
-        await environment.upload_dir(REPO / "src", f"{REMOTE}/src")
-        await environment.upload_dir(REPO / "config", f"{REMOTE}/config")
-        await self.exec_as_root(environment, command=f"chmod -R a+rX {REMOTE}")
-        loader = shlex.quote(loader_source(trace_dir))
-        await self.exec_as_agent(
-            environment,
-            command=(
-                f"mkdir -p ~/.pi/agent/extensions {shlex.quote(trace_dir)} && "
-                f"printf '%s' {loader} > ~/.pi/agent/extensions/copperline-route.ts"
-            ),
-        )
+        await self.install_extension(environment, "copperline-route", loader_source(trace_dir), trace_dir)
         await super().run(instruction, environment, context)

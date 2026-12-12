@@ -194,3 +194,12 @@ Written the moment each gap is found. Newest last.
 44. **Two policy.json fields are not read by the code.** `stepDown.requireNoFailuresInLast` (3): engine.ts uses
     the fixed signal `failuresInLast3Calls === 0`, so the value matches today but changing it does nothing.
     `latencyTargetMsPerCall` (60000): no code reads it. POLICY.md marks both. Found 2026-12-12.
+45. **Compaction is not handled in code (corrects gap 25's wording).** Gap 25 says compaction is "handled only as
+    the cache resets". No code in `src/` detects a compaction: the pricer's warm/cold guess uses only prefix size
+    and the time since the last call, so right after a compaction it would still assume a warm cache and
+    underprice staying. No compaction happened in any tuning or held-out run (0 compaction events in the 7 trials'
+    agent/pi.txt), so no recorded decision is affected. DESIGN.md describes what a fix would do. Found 2026-12-12.
+46. **No minimum tier for sensitive paths.** Requirement 1 of the brief lists "minimum tiers for sensitive work
+    (for example, changes under payments/ or auth/)". policy.json and policy.ts have no such rule. With sessions
+    starting on strong, the effect is that a step-down could move work under payments/ to the cheap model. Not
+    implemented; found 2026-12-12 while drafting DESIGN.md.

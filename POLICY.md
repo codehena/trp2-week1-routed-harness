@@ -79,6 +79,11 @@ alone explains the last decision.
   editing it changes nothing.
 - `latencyTargetMsPerCall` (60000): not read by any code.
 
+## Required by the brief but not in this policy
+- **Minimum tier for sensitive paths** (for example `payments/`, `auth/`): no such rule. A step-down could move
+  such work to the cheap model (KNOWN_GAPS 46).
+- **Latency target:** present in the file, not used (above).
+
 ## What this policy got wrong in our runs (not tuned: held-out; FAILURES.md)
 "Progress" means only a successful edit or write. A session that explores for 6 or more calls before its first
 edit trips "step-up: no progress", and that rule is checked before step-down. In the one held-out Best run the

@@ -27,7 +27,7 @@ listed because their runs were cut the same way.
   call 18; `agent/route/route-decisions.jsonl`). Every call in these runs ran on the Google model.
 - **Cause:** Pi 1.8.0 classes Google's "quota exceeded" 429 as non-retryable, so the agent turn ends on the
   error. Our switch applies to the next call, which never happens. Verified in Pi's source
-  (`pi-ai/dist/utils/retry.js`, `NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN`), notes/OWNERSHIP.md.
+  (`pi-ai/dist/utils/retry.js`: Google's message "...check your plan and billing details" matches `"billing"` in `NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN`, checked first at line 265; excerpt in experiments/pi-source/retry-patterns.txt).
 - **Effect:** each Best run ended with reward 0 on the cap instead of continuing on the second provider. The
   tutor rule "413 or repeated 503 / 429 → switch provider" exists in the decision only. KNOWN_GAPS 40.
 - **Why no scenario:** the four scenarios are about what a switch breaks (1), cost figures (2), parallel trials
@@ -70,7 +70,7 @@ Brier score (mean of (p - outcome)^2 over the 4 scenarios): **0.0362**, from the
 ### Why each predicted failure did not happen
 1. **Never tested.** The condition needs a model change followed by a call. Because of F1 and F3, no model change
    took effect in any tuning or held-out run. Its risk is not shown to be gone. (The one switch that did run was a
-   smoke test, sandbox/smoke/s3-newpool: Flash → Nemotron, 3 calls, no error. Smoke runs do not count toward the score.)
+   smoke test, experiments/smoke/s3-newpool: Flash → Nemotron, 3 calls, no error. Smoke runs do not count toward the score.)
 2. **The guard worked.** The receipt and the results script read one price table (`config/prices.json`), and
    both priced the same reported usage. The parity test ran before the freeze.
 3. **The plan held.** Harbor ran with `-n 1`, the driver started one run at a time, and on a restart it waited

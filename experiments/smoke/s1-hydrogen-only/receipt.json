@@ -1,0 +1,21 @@
+{
+  "kind": "receipt",
+  "policyVersion": "0.1.0-proposed",
+  "pricesVersion": "2026-12-11",
+  "enabled": true,
+  "calls": 4,
+  "switches": 0,
+  "byModel": {
+    "google/gemini-4-hydrogen": {
+      "calls": 4,
+      "uncachedInput": 6239,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "output": 294
+    }
+  },
+  "actualSpendUsd": 0,
+  "referenceSpendUsd": 0.011563,
+  "referenceSpendIfAllOnStrongUsd_estimate": 0.011563,
+  "note": "Reference spend = reported tokens x published prices (config/prices.json). The all-on-strong figure reuses the same tokens, so it is an estimate, not a measurement."
+}

@@ -3,7 +3,7 @@
 Usage: python -m analysis.predictions_check [--md]
 
 Scope (PREDICTIONS.md line 4): tuning and held-out runs of the plugin, i.e. runs/ and tuning/. Scenario 3 is
-about any trial (A, B or Best), so it reads every result.json in both folders. Smoke runs in sandbox/smoke are
+about any trial (A, B or Best), so it reads every result.json in both folders. Smoke runs (experiments/smoke) are
 printed as context only and do not decide a verdict.
 
 Rules, as frozen at the interim:

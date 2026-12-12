@@ -51,8 +51,8 @@ Written the moment each gap is found. Newest last.
 18. **Scenario "Four trials, one quota" is not admitted.** Its fix check `callers_within_rate_limit` still fails
     after the oracle's `limiter-shared` (1.0.2, and 1.0.3 with the quota raised to 200/min). The check takes only
     `component_id`; its formula is not documented. Left out by the user's decision, 2026-12-09.
-19. **Pi's own thinking level read "high" at session start despite `--thinking medium`** (r5; notes/OWNERSHIP.md
-    O6). Cause not verified (Docker was off; Pi's source not read). Found: 2026-12-09.
+19. **Pi's own thinking level read "high" at session start despite `--thinking medium`** (r5; experiments/exp1/logs/r5-deepseekfree-baseline.jsonl and experiments/exp1/README.md;
+    the OWNERSHIP note O6 is gitignored). Cause not verified (Docker was off; Pi's source not read). Found: 2026-12-09.
 20. **A mid-session switch from a non-Gemini model into Gemini is untested.** Policy decided 2026-12-10: block every
     mid-session switch into a Gemini model. One cheap Grok -> Flash-Lite run is planned before the held-out runs.
 21. **The admitted scenario switch-kills-session says Pi tries a failing call three times.** In real r1 Pi did not
@@ -90,7 +90,7 @@ Written the moment each gap is found. Newest last.
     Update 2026-12-11: built as `harbor_agent/copperline_pi.py` (CopperlinePi; KeyedPi for A and B, which also
     needed our keys passed into the container). First real Harbor run pending (tuning/t1).
 30. **Gap 20 answered: a mid-session switch from Nemotron into Hydrogen fails.** Probe p2 (2026-12-11,
-    `sandbox/probe/p2-nemotron-to-hydrogen`): Nemotron call 1 ok, `setModel` returned true, Hydrogen call 2 got
+    `experiments/probe/p2-nemotron-to-hydrogen/` (copied from sandbox/ on 2026-12-12)): Nemotron call 1 ok, `setModel` returned true, Hydrogen call 2 got
     HTTP 400 "Function call is missing a thought_signature". Same error as r1 (Flash-Lite -> Hydrogen). n = 2 runs
     across two source models. The policy floor "no mid-session switch into Gemini" stays. The opposite direction
     (Hydrogen -> Nemotron) worked in smoke run s2 (calls 5-10 on Nemotron, no error), n = 1.
@@ -169,7 +169,7 @@ Written the moment each gap is found. Newest last.
     decided `switch_provider` to the OpenRouter model and marked it `applied` (tuning attempt 1 call 8, a
     per-minute 429; tuning attempt 2 call 6 and held-out Best call 18, daily 429s; agent/route/route-decisions.jsonl).
     No call ran after it. Pi 1.8.0 treats Google's "quota exceeded" 429 as non-retryable
-    (`NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN`, pi-ai/dist/utils/retry.js; notes/OWNERSHIP.md), so the agent
+    (`NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN`, pi-ai/dist/utils/retry.js: the message contains "billing", line 18; excerpt in experiments/pi-source/retry-patterns.txt), so the agent
     turn ends on that error, and our switch only applies to a next call that never comes. The 413/429/503 rule
     ("switch provider") is implemented in the decision but does not rescue a session in Pi 1.8.0 when the provider
     error is non-retryable. Found 2026-12-12 while drafting FAILURES.md (`python -m analysis.predictions_check`).

@@ -52,7 +52,7 @@ Run all tests (TypeScript in the container, then Python):
 bash scripts/test.sh
 ```
 
-Smoke-test the router on a tiny local task (writes `sandbox/smoke/<name>/.trp2/`):
+Smoke-test the router on a tiny local task (writes `sandbox/smoke/<name>/.trp2/`, gitignored; the smoke and probe traces cited in the documents are committed copies in `experiments/smoke/` and `experiments/probe/`):
 
 ```bash
 bash scripts/route-smoke.sh demo

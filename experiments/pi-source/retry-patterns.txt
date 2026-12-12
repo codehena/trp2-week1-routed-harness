@@ -1,0 +1,59 @@
+# Excerpt of /usr/local/lib/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai/dist/utils/retry.js
+# Pi 1.8.0 (image trp2-pi:1.8.0), extracted 2026-12-12 as evidence for KNOWN_GAPS 40. Line numbers kept.
+   1  function buildProviderErrorPattern(patterns) {
+   2      return new RegExp(patterns.join("|"), "i");
+   3  }
+   4  const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([
+   5      // OpenCode Go/free-tier limits returned as 429 JSON error types by OpenCode's
+   6      // Zen API. These are subscription/account limits, not transient throttles.
+   7      "GoUsageLimitError",
+   8      "FreeUsageLimitError",
+   9      // OpenCode Go subscription-limit text asks users to enable available-balance
+  10      // usage after rolling/weekly/monthly limits are reached.
+  11      "Monthly usage limit reached",
+  12      "available balance",
+  13      // Generic quota/budget/billing exhaustion. `insufficient_quota` is OpenAI's
+  14      // quota/billing error code; the other strings cover common gateway wording.
+  15      "insufficient_quota",
+  16      "out of budget",
+  17      "quota exceeded",
+  18      "billing",
+  19      // Sign in with ChatGPT: the subscription's shared usage limit, which resets
+  20      // after hours rather than seconds.
+  21      "subscription_sharing_usage_limit_exceeded",
+  22      // Sign in with ChatGPT on a ChatGPT Business plan: a usage limit set by the
+  23      // workspace admin. Only the admin can raise it.
+  24      "subscription_sharing_workplace_individual_usage_limit_exceeded",
+  25      // Zhipu/Z.ai (open.bigmodel.cn) error code 1308: the plan's usage limit is
+  26      // reached, sent as HTTP 429. It resets after hours, not seconds (#11537).
+  27      '"code"\\s*:\\s*"?1308(?![0-9])',
+  28  ]);
+  29  const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
+  30      // Generic provider load, HTTP status, and server-side transient failures.
+  31      "overloaded",
+  32      "server_busy",
+  33      "servers are currently busy",
+  34      "currently experiencing high demand",
+  35      "model is at capacity",
+  36      // A request that waited too long in the provider's queue, e.g. sference's "waited 73.4s in
+  37      // queue, reaching this model's admission ceiling of 60s; retry after the hinted delay".
+  38      "admission ceiling",
+  39      "rate.?limit",
+  40      "too many requests",
+  41      // formatBedrockError uses this prefix for ThrottlingException.
+  42      "^throttling error:",
+  43      // OpenAI 429 `slow_down` (Codex) and Alibaba Qwen throttle wording (#12240, #2952).
+  44      "rate increased too quickly",
+  45      // Status codes must not be part of a longer word or number, e.g. a request id or byte count (#11057).
+ 258   * overflow separately, then apply their own retry budget, backoff, and reporting
+ 259   * before restarting the assistant turn.
+ 260   */
+ 261  export function isRetryableAssistantError(message) {
+ 262      if (message.stopReason !== "error" || !message.errorMessage)
+ 263          return false;
+ 264      const errorMessage = message.errorMessage;
+ 265      if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage))
+ 266          return false;
+ 267      return RETRYABLE_PROVIDER_ERROR_PATTERN.test(errorMessage);
+ 268  }
+ 269  //# sourceMappingURL=retry.js.map

@@ -35,7 +35,7 @@ Before any change of model, the plugin estimates the **next call** both ways and
 - After the call, the record holds the provider-reported uncached, cached and output tokens, so each estimate
   can be checked against it.
 
-**Worked example (smoke run s3, call 5; sandbox/smoke/s3-newpool/.trp2/route-decisions.jsonl).** Prefix
+**Worked example (smoke run s3, call 5; experiments/smoke/s3-newpool/route-decisions.jsonl).** Prefix
 2,312 tokens on Flash, below Flash's 4,096-token cache minimum, so stay is cold: 2,312 × $0.75/M + 84 × $3.75/M =
 **$0.00205**. Switch to Nemotron: 2,312 × $0.15/M + 84 × $0.47/M = **$0.00039**. The policy switched. Call 6 on
 Nemotron reported 2,184 uncached and 70 output tokens, priced **$0.00036**, 7% under the switch estimate.
@@ -51,7 +51,7 @@ Experiment 1.
 
 ## What each switch loses
 - **The prompt cache.** The new provider starts cold: the first call after a switch pays full input price.
-- **Thinking.** Pi drops the previous model's thinking blocks after a switch (notes/OWNERSHIP.md).
+- **Thinking.** Pi drops the previous model's thinking blocks after a switch: in Experiment 1 r1 the request after the switch shrank 270 bytes and its prefix hash changed (experiments/exp1/logs/r1-flashlite-to-hydrogen.jsonl). Which part of Pi strips them is not verified.
 - **Gemini's thought signatures.** Switching INTO Gemini mid-session ended the run with HTTP 400 "missing
   thought_signature" (Experiment 1 r1; gap 30). Hence the policy floor: no mid-session switch into Gemini, so a
   step-down to Nemotron is one-way.

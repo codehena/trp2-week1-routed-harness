@@ -58,11 +58,14 @@ Smoke-test the router on a tiny local task (writes `sandbox/smoke/<name>/.trp2/`
 bash scripts/route-smoke.sh demo
 ```
 
-Run one config through Harbor, always one trial at a time (`-n 1`):
+Run one config through Harbor on a list of task ids, always one trial at a time (`-n 1`); `-i` repeats per id:
 
 ```bash
-bash scripts/harbor-run.sh Best runs-test -i swe-rebench/<task-id>
+bash scripts/harbor-run.sh Best runs-test -i swe-rebench/<task-id-1> -i swe-rebench/<task-id-2>
 ```
+
+Versions: Pi 1.8.0 (`docker/pi/Dockerfile`), Harbor 0.28.0, agent adapter `harbor_agent/copperline_pi.py`
+(`KeyedPi` for A and B, `CopperlinePi` for Best).
 
 Regenerate the result files from the run files:
 

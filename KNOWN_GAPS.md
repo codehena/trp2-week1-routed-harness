@@ -240,8 +240,10 @@ audit, in a document or analysis script; the plugin (`src/`, `config/`, `harbor_
     Fixed (33bfc53): RESULTS.md now gives trial wall-clock, median call duration from Pi's session file (it matches
     the plugin's own latencyMs: 25.8 s over 16 Best calls), cost split, cost per passed task (n/a, 0 passed), and a
     Best-vs-A section. Attempts are ordered by folder name. Call duration includes any pacing wait (gap 35).
-54. **The README had no install command and did not show the plugin loading in Harbor.** Fixed in README.md:
-    the install steps, and the `session_start` record in the held-out Best trace as proof that the plugin ran.
+54. **The README had no install command and did not show the plugin loading in Harbor.** Partly fixed in
+    README.md: the install steps and the `session_start` record in the held-out Best trace as proof that the plugin
+    ran. Still open: the brief asks for ONE command that installs the plugin into the pinned Pi; there is none
+    (installing means building the image and passing two `-e` files, or Harbor's agent class doing it).
 55. **The off switch is weaker than stated.**
     (a) `ROUTER_OFF=1` does not reach Pi in a Harbor run: harbor_agent passes only the two API keys into the
     container. `"enabled": false` in policy.json does work there, because config/ is uploaded.

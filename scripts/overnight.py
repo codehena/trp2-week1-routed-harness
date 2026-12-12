@@ -143,8 +143,17 @@ def next_reset(provider: str) -> dt.datetime:
 def main() -> None:
     log("driver started (tag heldout-freeze-3)")
     deadline = now().replace(hour=22, minute=0, second=0, microsecond=0)  # leave the last hour for write-up
-    # User order (12 Dec): Best and B across all 5 tasks first, then A.
-    queue = [(c, t) for c in ("Best", "B") for t in HELD] + [("A", t) for t in HELD]
+    # User order (12 Dec, 08:31): Best and B across all 5 tasks first, then A.
+    # User decision (12 Dec, ~09:00, after gap 38: Flash free tier is 20 req/day): no more Best runs; B on all 5;
+    # the ~20 Flash calls left after the 11:05 reset go to A on the task Best already ran (hermes-webui).
+    queue = [("B", t) for t in HELD] + [("A", HELD[0])]
+    # A run started by the previous driver may still be going (its harbor.exe outlives the driver): wait, then log it.
+    while "harbor.exe" in subprocess.run(["tasklist"], capture_output=True, text=True).stdout:
+        time.sleep(30)
+    for c, t in queue:
+        for a in sorted((ROOT / "runs" / c / t).glob("attempt-*")):
+            if not any(f"END {c} {t}" in l and f"attempt {a.name.split('-')[1]}" in l for l in (ROOT / "OVERNIGHT_LOG.md").read_text(encoding="utf-8").splitlines()):
+                log(f"END {c} {t} (attempt {a.name.split('-')[1]}, finished under the previous driver): {json.dumps(summarize(a))}")
     blocked: dict[str, dt.datetime] = {}  # provider -> time its daily cap resets
     tries: dict[tuple[str, str], int] = {}
     fast_fails = 0

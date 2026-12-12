@@ -28,3 +28,6 @@ No numbers are typed by hand: everything below is copied from run files by scrip
 - 2026-12-12 08:31:34 driver started (tag heldout-freeze-3)
 - 2026-12-12 08:31:34 START Best nesquena__hermes-webui-330_interface (runs, attempt 1)
 - 2026-12-12 08:33:54 POOL CHANGE (user decision, morning 12 Dec): A = google/gemini-3.8-flash, B = openrouter/nvidia/nemotron-3.5-super-vl:free (gaps 5.0x in, 3.75x cached, 7.98x out; KNOWN_GAPS 37). Policy 1.1.0 (models only). Tests 13 TS + 2 Py pass. Smoke s3-newpool: 8 calls (5 Flash, 1 switch, 3 Nemotron), no error. Tag heldout-freeze-3. Driver now tracks Google and OpenRouter daily caps separately; order Best+B on all 5, then A; stops at 22:00 EAT.
+- 2026-12-12 08:52:36 END Best nesquena__hermes-webui-330_interface: {"cappedBy": ["google"], "trial": "nesquena__hermes-webui-330_inter__SCLUWyJ", "exception": null, "rewards": {"reward": 0.0}, "calls": 18, "byModel": {"google/gemini-3.8-flash": 18}, "errorCalls": 2, "switches": 0, "daily429": true, "started": "2026-12-12T05:31:51.413723Z", "finished": "2026-12-12T05:52:34.984258Z", "exit": 0, "wallMin": 21.0}
+- 2026-12-12 08:52:36 DAILY CAP: google during ('Best', 'nesquena__hermes-webui-330_interface'); google runs paused until 11:05 EAT (run kept as evidence, will rerun if time allows)
+- 2026-12-12 08:52:36 START B nesquena__hermes-webui-330_interface (runs, attempt 1)

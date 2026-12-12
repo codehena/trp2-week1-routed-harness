@@ -23,6 +23,7 @@ quota (RESULTS.md, KNOWN_GAPS 38, 39). No claim below reaches beyond the runs na
 | 9 | Switching mid-session INTO a Gemini model breaks the session with HTTP 400 "Function call is missing a thought_signature". The policy floor blocks that direction. | Experiment 1 (n = 2) + unit tests | experiments/exp1; KNOWN_GAPS 30; src/core/core.test.ts (floor tests) | **Medium** |
 | 10 | The off switch keeps the current model whatever the engine advises. | Unit test only | src/core/core.test.ts "off switch…" (`bash scripts/test.sh`, 13/13 pass) | **Low** |
 | 11 | Trials never ran in parallel: 7 trials, 0 overlapping pairs. | Held-out + tuning | result.json timestamps; predictions_check (scenario 3) | **High** |
+| 12 | Routing saved $0 on the one held-out Best run: all 18 calls stayed on the strong model, so its reference spend equals the all-on-strong estimate for the same tokens ($0.053014 both). | Held-out (1 run) | runs/Best/…/agent/route/receipt.json (`referenceSpendUsd`, `referenceSpendIfAllOnStrongUsd_estimate`); claim 7a | **High** |
 
 ## Weakest claim: 9
 Claim 9 is the one most likely to break at its stated confidence. The 400 was seen twice (Experiment 1), and

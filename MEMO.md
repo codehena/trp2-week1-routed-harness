@@ -4,7 +4,7 @@
 
 ## Recommendation: do not adopt the router yet
 Our runs did not measure whether routing saves money or keeps tasks passing. As built, the router cannot move to the
-cheaper model while an agent is still reading code before its first edit. Its fallback to a second provider did not work in the Pi version we
+cheaper model once an agent has gone 6 calls without editing a file. Its fallback to a second provider did not work in the Pi version we
 tested. "Not yet" is a statement about the evidence. It does not say that routing cannot pay.
 
 ## What routing saved and cost on these tasks

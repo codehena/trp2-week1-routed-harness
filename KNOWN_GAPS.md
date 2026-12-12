@@ -132,3 +132,19 @@ Written the moment each gap is found. Newest last.
     (8 + 6 calls, both stopped by 429s, both reward 0). Config A (Hydrogen only) and Best (starts on Hydrogen) on 5
     held-out tasks cannot finish on the free tier. Which runs happen, and whether the pool changes, is the user's
     decision (open as of 03:15 EAT).
+37. **Pool changed again on 2026-12-12, before any held-out run: A = Gemini 3.8 Flash, B = Nemotron 3.5 Super VL
+    :free.** The user's choice, after gap 36. Google's free models other than Hydrogen are under 3x Nemotron 3 Ultra
+    on input (3.8 Flash $0.75 vs $0.30 = 2.5x), so B changed too.
+    - A `google/gemini-3.8-flash`: $0.75 in / $0.075 cached / $3.75 out per 1M through 2026 ($1.50/$0.15/$7.50 from
+      2027), from https://aistudio.google.com/docs/pricing read 2026-12-12; Pi 1.8.0's catalogue has the same prices.
+    - B `openrouter/nvidia/nemotron-3.5-super-vl:free`: reference = paid endpoint, $0.15 in / $0.02 cached / $0.47
+      out, from https://openrouter.ai/api/v1/models fetched 2026-12-12.
+    - Gaps: input 5.0x, cached input 3.75x, output 7.98x (test "current pool" in src/core/core.test.ts).
+    - Free daily limits: NOT published for either model. Google's rate-limits page has no text-model table (points
+      to the login-only AI Studio page); OpenRouter :free is ~50 requests/day per the tutor guide. A daily cap may
+      still stop runs; any cutoff is logged in OVERNIGHT_LOG.md.
+    - Tested at $0 on a toy task only (smoke s3-newpool, 8 calls: 5 Flash, switch, 3 Nemotron, no error, bug fixed).
+      The floor "no mid-session switch into Gemini" is kept; we did NOT test Nemotron 3.5 -> Flash (assumed to
+      fail like gap 30, since it is the same Gemini thought_signature requirement).
+    - Neither new model was used in PREDICTIONS.md, tuning or Experiment 1. Policy thresholds are unchanged (1.1.0
+      changes only the models). No held-out tuning on either model. New freeze tag: `heldout-freeze-3`.

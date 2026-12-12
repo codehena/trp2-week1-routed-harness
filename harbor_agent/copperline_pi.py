@@ -1,7 +1,7 @@
 """Harbor agents: KeyedPi (configs A, B) and CopperlinePi (config Best = KeyedPi + router plugin).
 All three load the same pacing extension (src/extensions/pace.ts, KNOWN_GAPS 35) so the comparison stays fair.
 
-Use: harbor run --agent harbor_agent.copperline_pi:CopperlinePi -m google/gemini-4-hydrogen --ak version=1.8.0 -n 1 ...
+Use: harbor run --agent harbor_agent.copperline_pi:CopperlinePi -m google/gemini-3.8-flash --ak version=1.8.0 -n 1 ...
 Harbor's Pi agent (harbor/agents/installed/pi.py, 0.28.0) loads only its own extensions (KNOWN_GAPS 29), so before
 Pi starts we upload src/ and config/ into the task container and drop a loader into ~/.pi/agent/extensions/,
 which Pi auto-discovers (Pi docs, extensions.md "Extension Locations").

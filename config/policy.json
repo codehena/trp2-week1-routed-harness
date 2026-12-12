@@ -1,13 +1,16 @@
 {
-  "version": "1.0.0",
-  "status": "Confirmed by the user 2026-12-11 (proposed by Claude, accepted unchanged).",
+  "version": "1.1.0",
+  "status": "1.0.0 thresholds and floors confirmed by the user 2026-12-11. 1.1.0 (2026-12-12): only the models changed, by the user's choice (Hydrogen's free tier is 20 requests/day, KNOWN_GAPS 36-37).",
   "enabled": true,
   "models": {
-    "strong": "google/gemini-4-hydrogen",
-    "cheap": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    "strong": "google/gemini-3.8-flash",
+    "cheap": "openrouter/nvidia/nemotron-3.5-super-vl:free"
   },
   "startTier": "strong",
-  "effort": { "strong": "medium", "cheap": "medium" },
+  "effort": {
+    "strong": "medium",
+    "cheap": "medium"
+  },
   "stepDown": {
     "afterCalls": 4,
     "requireNoFailuresInLast": 3

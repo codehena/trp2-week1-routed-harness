@@ -15,7 +15,15 @@ const H = priceOf(table, "google/gemini-4-hydrogen");
 const N = priceOf(table, "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free");
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
-test("price gap is >= 3x on input and output (tutor rule)", () => {
+test("current pool (config/policy.json models): gap is >= 3x on input, cached input and output (tutor rule)", () => {
+  const pol = JSON.parse(readFileSync(new URL("config/policy.json", root), "utf8"));
+  const A = priceOf(table, pol.models.strong), B = priceOf(table, pol.models.cheap);
+  assert.ok(A.input / B.input >= 3, `input ratio ${A.input / B.input}`);
+  assert.ok(A.output / B.output >= 3, `output ratio ${A.output / B.output}`);
+  assert.ok(A.cachedInput / B.cachedInput >= 3, `cached ratio ${A.cachedInput / B.cachedInput}`);
+});
+
+test("former pool (Hydrogen/Nemotron 3 Ultra): gap is >= 3x on input and output (tutor rule)", () => {
   assert.ok(H.input / N.input >= 3, `input ratio ${H.input / N.input}`);
   assert.ok(H.output / N.output >= 3, `output ratio ${H.output / N.output}`);
 });
@@ -90,7 +98,7 @@ test("policy floor: blocks a mid-session switch INTO Gemini, allows the switch O
   const down = applyPolicy({ tier: "cheap", effort: "medium", confidence: "medium", rule: "x" }, P,
     { callIndex: 6, currentTier: "strong", taskReferenceSpendUsd: 0, price: null });
   assert.equal(down.switched, true);
-  assert.equal(down.model, "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free");
+  assert.equal(down.model, P.models.cheap);
 });
 
 test("off switch: routing disabled keeps the current model whatever the engine says", () => {

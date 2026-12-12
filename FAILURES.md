@@ -1,4 +1,4 @@
-# FAILURES (DRAFT for review, 2026-12-12)
+# FAILURES (2026-12-12)
 
 Every failure of the plugin seen in our runs (tuning and held-out), each matched to a PREDICTIONS.md scenario
 where one fits. Evidence is the run files; the scenario verdicts and the Brier score come from
@@ -10,7 +10,7 @@ trial in `runs/` and `tuning/`. Held-out traces were read only to record what ha
 | Run | Trial | Calls | Reward | How it ended |
 |---|---|---|---|---|
 | Tuning Best, BerriAI__litellm-14715, attempt 1 | `tuning/Best/BerriAI__litellm-14715/attempt-1/` | 8 (1 error) | 0 | per-minute 429 (Google) |
-| Tuning Best, same task, attempt 2 | `tuning/Best/BerriAI__litellm-14715/attempt-2/` | 6 | 0 | daily 429 (Google, 20/day) |
+| Tuning Best, same task, attempt 2 | `tuning/Best/BerriAI__litellm-14715/attempt-2/` | 6 (1 error) | 0 | daily 429 (Google, 20/day) |
 | Held-out Best, nesquena__hermes-webui-330_interface | `runs/Best/.../attempt-1/` | 18 (2 errors) | 0 | daily 429 (Google, 20/day) |
 | Held-out A, same task, attempts 1-2 | `runs/A/.../attempt-1/`, `attempt-2/` | 1, 22 | 0, 0 | daily 429 (Google) |
 | Held-out B, same task, attempts 1-2 | `runs/B/.../attempt-1/`, `attempt-2/` | 58, 4 | 0, 0 | daily 429 (OpenRouter, 50/day) |

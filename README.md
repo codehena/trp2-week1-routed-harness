@@ -12,7 +12,7 @@ and the recommendation is not to adopt it yet (MEMO.md).
 | RESULTS.md | A, B and Best on the held-out ids, generated from `runs/` by a script |
 | CLAIMS.md | Each claim with its confidence and evidence |
 | FAILURES.md | Every plugin failure seen, matched to PREDICTIONS.md scenarios; Brier score |
-| KNOWN_GAPS.md | Every known gap (1-46) |
+| KNOWN_GAPS.md | Every known gap (1-57) |
 | DESIGN.md | Engines, routing levels, switch-cost model, what a switch loses, compaction |
 | POLICY.md | The routing rules in words (`config/policy.json`, version 1.1.0) |
 | PREDICTIONS.md, HELDOUT.md | Frozen at the interim / unchanged as shared |
@@ -72,8 +72,21 @@ python -m analysis.predictions_check
 python -m analysis.build_traces
 ```
 
-Turn routing off with `ROUTER_OFF=1`, with `"enabled": false` in `config/policy.json`, or by typing `/route off`
-in a session.
+Install the plugin into Pi (only ever inside the container; `scripts/route-smoke.sh` has the full `docker run`):
+pass both extension files with `-e`, the pacing extension first. Pi also auto-loads extensions from
+`~/.pi/agent/extensions/`.
+
+```bash
+pi -e src/extensions/pace.ts -e src/extensions/router.ts
+```
+
+In Harbor, `harbor_agent/copperline_pi.py` uploads `src/` and `config/` and drops a loader into
+`~/.pi/agent/extensions/` (KNOWN_GAPS 29). Proof that it ran in the held-out Best run: the first record of
+`traces/nesquena__hermes-webui-330_interface__attempt-1.jsonl` is `"kind":"session_start"` with
+`policyVersion` 1.1.0.
+
+Turn routing off with `"enabled": false` in `config/policy.json` (works everywhere). `ROUTER_OFF=1` works only for a
+local Pi, and `/route off` keeps the current model (KNOWN_GAPS 55).
 
 ## Credits: what is mine and what is not
 - **Not mine, used as is:**

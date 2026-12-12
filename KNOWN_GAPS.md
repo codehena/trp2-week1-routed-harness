@@ -203,3 +203,61 @@ Written the moment each gap is found. Newest last.
     (for example, changes under payments/ or auth/)". policy.json and policy.ts have no such rule. With sessions
     starting on strong, the effect is that a step-down could move work under payments/ to the cheap model. Not
     implemented; found 2026-12-12 while drafting DESIGN.md.
+
+Gaps 47-57 were found by the `audit` session on 2026-12-12 (branch `final` at 3469c27). Fixed means fixed after that
+audit, in a document or analysis script; the plugin (`src/`, `config/`, `harbor_agent/`) is frozen at
+`heldout-freeze-3` and is not changed, so plugin findings are disclosed only.
+
+47. **Evidence was cited from gitignored folders.** CLAIMS 5, 8, 9, DESIGN's worked example and FAILURES cited
+    `sandbox/` and `notes/OWNERSHIP.md`, which a grader cannot see. Fixed (878597b): the cited smoke and probe traces
+    are committed in `experiments/smoke/` and `experiments/probe/`. Pi's retry rules are in
+    `experiments/pi-source/retry-patterns.txt`, extracted from the Pi 1.8.0 image. Correction to gap 40 made at the
+    same time: Google's quota message matches Pi's non-retryable pattern through the word "billing" (line 18), not
+    "quota exceeded". Still open: PREDICTIONS.md and interim/ (frozen at the interim) cite `notes/OWNERSHIP.md`.
+    The raw logs behind those notes are committed in `experiments/exp1/logs/`.
+48. **The held-out traces hold no stay/switch estimate.** All 19 held-out Best records have `stayUsd: null`: the
+    engine never advised a different tier there (it advised strong while on strong), so the pricer never ran. The
+    only estimates on disk are tuning attempt 1 call 4 (old pool) and smoke s2/s3. The switch-economics evidence
+    therefore comes from tuning and smoke runs, not held-out runs.
+49. **Error-router switches are not priced and bypass the policy.** router.ts (error branch, lines 112-125) calls
+    `setModel` with the router's target directly: no stay/switch estimate is made and `applyPolicy` is not called.
+    The Gemini floor is applied inline there, but the cost ceiling and pricer floor are not. The brief's
+    requirement 3 asks that every switch is priced first. DESIGN.md is corrected to say this.
+50. **The pricer ignores tokens added since the last call.** router.ts line 145 passes `newTokens: 0`, and the
+    prefix is the last call's input plus its output. Tool results added after that call are not priced, so both
+    estimates are low by the same tokens (switching more so, at full input price). DESIGN.md and POLICY.md are
+    corrected.
+51. **The "repeated edits" rule's guard is always true.** engine.ts rule 2 requires `callsWithoutProgress > 0`,
+    but router.ts increments that counter (line 129) before building the signals, so it is at least 1 on every
+    call. And `maxEditsToOneFile` counts edit attempts (tool_call events), failed ones included. Once any file
+    has 3 edit attempts, "step-up: repeated edits" fires on every later call. It never fired in our runs. POLICY.md
+    is corrected.
+52. **The receipt has no cache hit rate.** Requirement 7 asks for it. receipt.json has the cached and uncached
+    tokens per model (byModel), so the rate can be computed from it, but the receipt does not state it.
+53. **RESULTS.md lacked required figures and chose attempts by file time.** Wall-clock per task, median latency per
+    LLM call, and cost split into dollars were missing or replaced by stand-ins. There was no sentence on where Best
+    did worse than A. "Newest attempt" came from file modification time, and line 3 held an absolute local path.
+    Fixed (33bfc53): RESULTS.md now gives trial wall-clock, median call duration from Pi's session file (it matches
+    the plugin's own latencyMs: 25.8 s over 16 Best calls), cost split, cost per passed task (n/a, 0 passed), and a
+    Best-vs-A section. Attempts are ordered by folder name. Call duration includes any pacing wait (gap 35).
+54. **The README had no install command and did not show the plugin loading in Harbor.** Fixed in README.md:
+    the install steps, and the `session_start` record in the held-out Best trace as proof that the plugin ran.
+55. **The off switch is weaker than stated.**
+    (a) `ROUTER_OFF=1` does not reach Pi in a Harbor run: harbor_agent passes only the two API keys into the
+    container. `"enabled": false` in policy.json does work there, because config/ is uploaded.
+    (b) With routing off, no `session_start` record is written (router.ts line 55). Call records still are.
+    (c) `/route off` keeps the current model, which may be the cheap one. Requirement 7 asks for one command that
+    returns Pi to a single pinned model; ours does not.
+    (d) `/route` was never run in a committed run, and it explains only the last decision.
+    POLICY.md, README.md and MEMO.md are corrected.
+56. **More code comments disagree with the code (as gap 43).** engine.ts says `failedCommandsInLast5` counts "bash
+    tool results with non-zero exit"; router.ts counts any failed tool result. `failuresInLast3Calls` is the last 3
+    tool results, not the last 3 calls. errorRouter.ts says `consecutiveFailures` counts the same status; router.ts
+    counts any consecutive errors.
+57. **Wording errors, fixed in the documents.**
+    - CLAIMS 2 said held-out runs used 18 to 58 calls; two attempts used 1 and 4 (cut at once).
+    - FAILURES was still marked draft, and gave tuning attempt 2 as 6 calls without its 1 error.
+    - DESIGN's "a switch pays when prefix < ~3,500 tokens" cannot hold with a warm cache, which needs at least
+      4,096 tokens.
+    - The OVERNIGHT_LOG STOP line lists B and A on hermes-webui as "not run", meaning not completed. They ran and
+      were cut off. A note line was appended; the log is append-only.

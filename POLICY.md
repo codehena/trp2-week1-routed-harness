@@ -24,16 +24,18 @@ Ultra `:free`, dropped because Hydrogen's free tier allows 20 requests per day.
    | Order | Rule | When | Advice |
    |---|---|---|---|
    | 1 | step-up: failed commands | 3 or more of the last 5 tool results failed | strong |
-   | 2 | step-up: repeated edits | one file edited 3+ times and no progress since | strong |
+   | 2 | step-up: repeated edits | 3+ edit attempts on one file (failed attempts count) | strong |
    | 3 | step-up: no progress | 6+ calls with no successful edit or write | strong |
    | 4 | step-down: steady progress | on strong, past call 4, no failed tool result in the last 3 | cheap |
    | 5 | stay | nothing above matched | current tier |
 
-   Effort is **medium** on both tiers. The engine never changes effort.
+   Effort is **medium** on both tiers. The engine never changes effort. Rule 2's code also requires "no progress
+   since", but that is always true when the engine runs, so 3 edit attempts on one file is enough (KNOWN_GAPS 51).
 4. **Price the switch** (pricer.ts), only when the advice differs from the current tier. Staying costs the
    conversation so far at the cached price, if the cache is warm (gap under 300 s and prefix over the model's
    minimum). Switching costs the whole conversation at the new model's uncached price, plus the expected output on
-   each model. Both numbers go into the trace (`stayUsd`, `switchUsd`).
+   each model. Both numbers go into the trace (`stayUsd`, `switchUsd`). The prefix is the last call's input and
+   output; tool results added since are not priced (KNOWN_GAPS 50).
 5. **Policy decides, floors last** (policy.ts). It checks these in order; the first that applies keeps the
    current model:
 
@@ -59,7 +61,8 @@ Ultra `:free`, dropped because Hydrogen's free tier allows 20 requests per day.
 | 413 | switch provider at once | Not seen in our runs |
 | other | give up; do not hide errors we do not understand | |
 
-The switch target is the other tier's model, unless the Gemini floor forbids it. From Nemotron the fallback
+These switches are not priced and do not go through the policy checks above; only the Gemini floor is checked
+(KNOWN_GAPS 49). The switch target is the other tier's model, unless the Gemini floor forbids it. From Nemotron the fallback
 would be Gemini, so the router gives up. **Known limit (KNOWN_GAPS 40):** Pi 1.8.0 ends the session on Google's
 quota 429, so in all 3 Best runs the decided switch to Nemotron never ran. Every switch decision is logged with
 the key slot number, never the key.
@@ -70,9 +73,14 @@ Requests to one provider are spaced at least **13 s** apart for Google (5 per mi
 in A, B and Best alike, so it does not favour Best (KNOWN_GAPS 35).
 
 ## Off switch
-Any one of these turns routing off: `ROUTER_OFF=1` in the environment, `"enabled": false` in policy.json, or
-`/route off` during a session (`/route on` turns it back on). With routing off, records are still written. `/route`
-alone explains the last decision.
+- `"enabled": false` in `config/policy.json`: works everywhere, including Harbor runs (config/ is uploaded).
+  Sessions then start on whatever model Pi was given and stay on it.
+- `ROUTER_OFF=1`: works only where Pi sees the variable (a local run); Harbor does not pass it into the container.
+- `/route off` (and `/route on`) during a session: stops further switches but **keeps the current model**, which
+  may be the cheap one. It does not return Pi to config A's model, as requirement 7 asks (KNOWN_GAPS 55).
+
+With routing off, call records are still written, but no `session_start` record. `/route` alone explains the last
+decision only; it was not run in any committed run.
 
 ## Fields in policy.json that the code does not use (KNOWN_GAPS 44)
 - `stepDown.requireNoFailuresInLast` (3): the engine uses a fixed "last 3" signal. The value matches, but

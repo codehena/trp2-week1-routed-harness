@@ -34,7 +34,8 @@ tested. "Not yet" is a statement about the evidence. It does not say that routin
 - One JSONL record per LLM call in `traces/`: signals, advice, rule, cost estimates, reported tokens.
 
 ## How to turn it off
-Any one of: set `ROUTER_OFF=1`, set `"enabled": false` in `config/policy.json`, or type `/route off` in a session.
+Set `"enabled": false` in `config/policy.json`; it works in every setup. `/route off` stops switching mid-session but
+keeps the current model, which may be the cheap one (KNOWN_GAPS 55).
 
 ## What would change this answer
 1. Count reading and test runs as progress, then retest on tasks the policy was not tuned on (KNOWN_GAPS 42, 43).

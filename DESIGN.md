@@ -27,9 +27,12 @@ task text. router.ts calls the engine on one line, so swapping engines changes n
   history crosses models.
 
 ## Switch-cost model (`src/core/pricer.ts`)
-Before any change of model, the plugin estimates the **next call** both ways and logs both (`stayUsd`, `switchUsd`):
+Before a change of model that the engine advises, the plugin estimates the **next call** both ways and logs both
+(`stayUsd`, `switchUsd`). Switches made by the error router are **not** priced and skip the policy (KNOWN_GAPS 49).
 - **Stay:** if the cache is warm (prefix ≥ the model's minimum cache size, and time since the last call < cache
-  lifetime), prefix × cached price + new tokens × input price. If cold, everything at the input price.
+  lifetime), prefix × cached price + new tokens × input price. If cold, everything at the input price. In the
+  plugin the prefix is the last call's input + output, and new tokens are passed as 0, so tool results added since
+  the last call are not priced (KNOWN_GAPS 50).
 - **Switch:** the new model has never seen this prefix: (prefix + new) × (input price + cache-write premium).
 - **Both:** + expected output (median of the last 5 calls' output) × that model's output price.
 - After the call, the record holds the provider-reported uncached, cached and output tokens, so each estimate
@@ -42,9 +45,10 @@ Nemotron reported 2,184 uncached and 70 output tokens, priced **$0.00036**, 7% u
 
 **When a switch pays (Flash → Nemotron, one call ahead).** If Flash's cache is cold, switching is always cheaper:
 Nemotron costs less per token on every line. If it is warm, staying costs $0.075/M on the prefix vs $0.15/M after
-a switch, and switching saves $3.28/M on output. So a switch pays when prefix < about 44 × expected output tokens.
-At 80 output tokens, that means a prefix under about 3,500 tokens. Held-out prefixes reached ~17,000 tokens
-(call 17), where staying warm wins on the next call. **Limit:** the pricer looks one call ahead. It ignores that
+a switch, and switching saves $3.28/M on output. So a switch pays when expected output > prefix ÷ 44. Warm needs
+a prefix of at least 4,096 tokens, so with a warm cache a switch pays only if the next reply is expected to exceed
+about 94 output tokens (at 4,096) or about 390 (at ~17,000, the held-out prefix at call 17). Held-out replies
+were far shorter (1,035 output tokens over 18 calls), so there staying warm wins on the next call. **Limit:** the pricer looks one call ahead. It ignores that
 Nemotron's cache warms after the switch and that a cheaper model may then win on every later call. Cache minimum
 and lifetime are assumptions (KNOWN_GAPS 26), and Gemini's cache missed on about 1 in 3 warm prefixes in
 Experiment 1.
@@ -77,8 +81,9 @@ decision is affected.
 ## Error routing (`src/core/errorRouter.ts`)
 429: next key, otherwise the other provider. 503: retry with backoff, then another key, then the other provider. 413: the
 other provider at once. Anything else: give up. Logs name a key slot, never a key. One key per provider, so
-"next key" never fires (KNOWN_GAPS 27).
+"next key" never fires (KNOWN_GAPS 27). These switches are not priced and do not pass through `applyPolicy`;
+only the Gemini floor is checked inline (KNOWN_GAPS 49).
 
 ## Explanation and off switch
 `/route` explains the last decision (model, rule, stay vs switch). A receipt per task gives actual $0 and the
-reference spend. Routing turns off with `ROUTER_OFF=1`, `"enabled": false`, or `/route off` (POLICY.md).
+reference spend (no cache hit rate: KNOWN_GAPS 52). Off switch and its limits: POLICY.md, KNOWN_GAPS 55.

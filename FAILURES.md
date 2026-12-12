@@ -42,10 +42,11 @@ listed because their runs were cut the same way.
   cost exactly (below). This is a count, not a cost.
 
 ### F3. The policy never stepped down (held-out Best). Scenario: none fits.
-- **Seen:** call 4 ended on a 503 and the router retried. From call 7 to call 17 every record's advice is
-  `"step-up: no progress"`, confidence low, while the session was already on the strong tier, and
-  `signals.callsWithoutProgress` rose every call (16 at call 17). The engine never advised the cheap tier, so
-  all 18 calls ran on the strong model. KNOWN_GAPS 38.
+- **Seen:** `signals.maxEditsToOneFile` is 0 on all 17 call records: the agent made no edit. The plugin counts
+  progress only as a successful edit or write, so `callsWithoutProgress` rose 1, 2, ... 16. Step-down was blocked
+  at calls 5-6 by a failed tool result in the last 3, and from call 7 by "step-up: no progress" (6+ calls without
+  progress), which the engine checks before step-down. All 18 calls ran on the strong model. The 503 at call 4
+  changed no signal. KNOWN_GAPS 42 (corrects gap 38's explanation), 43.
 - **Effect:** for this run Best behaved like A (one model throughout), so it shows nothing about savings.
 - **Not tuned:** this was seen on a held-out task, so the rules were not changed.
 

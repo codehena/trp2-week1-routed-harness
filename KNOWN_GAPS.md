@@ -180,3 +180,17 @@ Written the moment each gap is found. Newest last.
     it applies a router action (line 121), before any call uses the new model. RESULTS.md counts switches from
     decision records with `switched` and `applied` true, and shows 0 for this run. The two figures disagree; the
     RESULTS.md figure matches the calls. Not fixed, same reason as 40.
+42. **Correction to gap 38: the 503 did not cause the missing step-down.** In the held-out Best trace
+    (traces/nesquena__hermes-webui-330_interface__attempt-1.jsonl) `signals.maxEditsToOneFile` is 0 on all 17
+    call records: the agent made no edit. The plugin counts progress only as a successful `edit` or `write` tool
+    result (src/extensions/router.ts, message_end), so `callsWithoutProgress` rose 1, 2, ... 16. Step-down was
+    blocked at calls 5-6 by a failed tool result (`failuresInLast3Calls` = 1), and from call 7 by the
+    "step-up: no progress" rule, which engine.ts checks before step-down. The 503 at call 4 changes no signal (the
+    error branch returns first). Consequence: with these thresholds, a session that explores for 6+ calls without
+    editing can never step down. Found 2026-12-12 while writing POLICY.md. Not tuned (held-out).
+43. **Code and comment disagree on "progress".** engine.ts says `callsWithoutProgress` counts "calls since the last
+    successful edit or passing test"; router.ts resets it only on a successful edit or write. A passing test is not
+    detected. POLICY.md describes what the code does. Found 2026-12-12.
+44. **Two policy.json fields are not read by the code.** `stepDown.requireNoFailuresInLast` (3): engine.ts uses
+    the fixed signal `failuresInLast3Calls === 0`, so the value matches today but changing it does nothing.
+    `latencyTargetMsPerCall` (60000): no code reads it. POLICY.md marks both. Found 2026-12-12.

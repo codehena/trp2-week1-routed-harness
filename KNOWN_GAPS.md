@@ -157,3 +157,11 @@ Written the moment each gap is found. Newest last.
     the cap is listed as such in RESULTS.md. Also seen in this run (recorded, NOT tuned on: held-out): the policy
     never stepped down. A 503 at call 4 counted as a failure, and `callsWithoutProgress` then rose every call (16
     by call 17), so the engine advised step-up while already on strong.
+39. **OpenRouter's :free daily cap stopped B after 58 calls, and it resets after the deadline.** B on
+    nesquena__hermes-webui-330_interface (2026-12-12 08:52-09:03 EAT): 58 Nemotron 3.5 Super calls; the last 5
+    are 429 "Rate limit exceeded: free-models-per-day" (X-RateLimit-Limit 50, Remaining 0, Reset 1797120000000 =
+    2026-12-13 00:00 UTC = 03:00 EAT, after the 23:00 deadline). Pi retried these 429s (its retry list includes
+    "rate limit"), so the 5 error calls are retries, not 5 separate decisions. Reward 0, cut by the cap. This file
+    does not explain why 53 calls succeeded under a 50/day limit. B on the other 4 tasks cannot run before the
+    deadline. The 429 body says 10 credits unlock 1,000 free requests per day; that is a spend, so it is the
+    user's decision under the $0 rule and was not done.

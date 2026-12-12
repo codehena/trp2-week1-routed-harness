@@ -130,7 +130,7 @@ def pull_image(name: str, tries: int = 3) -> bool:
 
 
 def main() -> None:
-    log("driver started (tag heldout-freeze-1)")
+    log("driver started (tag heldout-freeze-2)")
     pull_image("swerebench/sweb.eval.x86_64.berriai_1776_litellm-14715:latest")
     if not list((ROOT / "tuning" / "Best" / TUNING).glob("attempt-*/*/*/result.json")):
         s = run("Best", TUNING, base="tuning")

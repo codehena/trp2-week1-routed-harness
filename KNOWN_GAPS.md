@@ -148,3 +148,12 @@ Written the moment each gap is found. Newest last.
       fail like gap 30, since it is the same Gemini thought_signature requirement).
     - Neither new model was used in PREDICTIONS.md, tuning or Experiment 1. Policy thresholds are unchanged (1.1.0
       changes only the models). No held-out tuning on either model. New freeze tag: `heldout-freeze-3`.
+38. **Gemini 3.8 Flash's free tier is also 20 requests per day, so A and Best still cannot finish at $0.** First
+    held-out run (Best, nesquena__hermes-webui-330_interface, 2026-12-12 08:31-08:52 EAT) ended at call 18 with
+    a 429: quotaId `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, quotaValue 20, retryDelay 7659 s
+    (agent/pi.txt). With the 5 smoke calls, that is about 20 Flash requests today. Two Gemini models on this key now
+    show a 20/day free cap, counted per model. After the ~11:00 EAT reset, about 20 Flash calls remain before the
+    deadline, shared by A and Best across 5 tasks. Best and A results will be partial; every pair not run or cut by
+    the cap is listed as such in RESULTS.md. Also seen in this run (recorded, NOT tuned on: held-out): the policy
+    never stepped down. A 503 at call 4 counted as a failure, and `callsWithoutProgress` then rose every call (16
+    by call 17), so the engine advised step-up while already on strong.
